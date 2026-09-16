@@ -4,6 +4,7 @@
  */
 
 #include "rl_sim_mujoco.hpp"
+#include "tita_mujoco_control.hpp"
 
 RL_Sim* RL_Sim::instance = nullptr;
 
@@ -135,6 +136,16 @@ RL_Sim::RL_Sim(int argc, char **argv)
     this->InitOutputs();
     this->InitControl();
 
+    if (this->robot_name == "tita" && this->mj_model)
+    {
+        const std::lock_guard<std::recursive_mutex> lock(sim->mtx);
+        tita_mujoco::Configure(this->mj_model,
+            this->params.Get<std::vector<std::string>>("joint_names"),
+            this->params.Get<std::vector<int>>("joint_mapping"),
+            this->params.Get<std::vector<float>>("torque_limits"));
+        mj_forward(this->mj_model, this->mj_data);
+    }
+
     // loop
     this->loop_control = std::make_shared<LoopFunc>("loop_control", this->params.Get<float>("dt"), std::bind(&RL_Sim::RobotControl, this));
     this->loop_rl = std::make_shared<LoopFunc>("loop_rl", this->params.Get<float>("dt") * this->params.Get<int>("decimation"), std::bind(&RL_Sim::RunModel, this));
@@ -224,6 +235,17 @@ void RL_Sim::SetCommand(const RobotCommand<float> *command)
 {
     if (mj_data)
     {
+        if (this->robot_name == "tita")
+        {
+            const auto mapping = this->params.Get<std::vector<int>>("joint_mapping");
+            const auto wheels = this->params.Get<std::vector<int>>("wheel_indices");
+            const auto& c = command->motor_command;
+            for (size_t i = 0; i < mapping.size(); ++i)
+                tita_mujoco::SetTarget(mj_model, mj_data, mapping[i],
+                    std::find(wheels.begin(), wheels.end(), static_cast<int>(i)) != wheels.end(),
+                    c.q.at(i), c.dq.at(i), c.kp.at(i), c.kd.at(i), c.tau.at(i));
+            return;
+        }
         for (int i = 0; i < this->params.Get<int>("num_of_dofs"); ++i)
         {
             mj_data->ctrl[this->params.Get<std::vector<int>>("joint_mapping")[i]] =
