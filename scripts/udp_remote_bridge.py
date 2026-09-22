@@ -183,7 +183,7 @@ function updateVelDisplay() {
 
 setInterval(sendCmd, 50); // 20 Hz
 
-function setupPad(element, axisX, axisY, maxValGetter) {
+function setupPad(element, axisX, axisY, maxValGetter, maxYGetter = maxValGetter) {
   const knob = element.querySelector('.knob');
   const rect = () => element.getBoundingClientRect();
   let active = false;
@@ -215,7 +215,7 @@ function setupPad(element, axisX, axisY, maxValGetter) {
     const ny = dy / radius;
     const mv = maxValGetter();
     if (axisX !== null) cmd[axisX] = parseFloat((-nx * mv).toFixed(2));
-    if (axisY !== null) cmd[axisY] = parseFloat((-ny * mv).toFixed(2)); // Y up is negative in screen coords
+    if (axisY !== null) cmd[axisY] = parseFloat((-ny * maxYGetter()).toFixed(2)); // Y up is negative in screen coords
     updateVelDisplay();
   }
   function end(e) {
@@ -250,8 +250,15 @@ yawSlider.addEventListener('input', () => {
   yawVal.textContent = maxYaw.toFixed(1);
 });
 
-setupPad(document.getElementById('pad-move'), 'y', 'x', () => maxMove);
-setupPad(document.getElementById('pad-rotate'), 'yaw', null, () => maxYaw);
+const tita = new URLSearchParams(window.location.search).get('robot') === 'tita';
+if (tita) {
+  document.querySelector('#pad-move .pad-label').textContent = 'Forward / Turn';
+  document.getElementById('pad-rotate').hidden = true;
+  setupPad(document.getElementById('pad-move'), 'yaw', 'x', () => maxYaw, () => maxMove);
+} else {
+  setupPad(document.getElementById('pad-move'), 'y', 'x', () => maxMove);
+  setupPad(document.getElementById('pad-rotate'), 'yaw', null, () => maxYaw);
+}
 
 document.querySelectorAll('.btn[data-state]').forEach(btn => {
   btn.addEventListener('click', () => {

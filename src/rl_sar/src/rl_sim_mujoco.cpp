@@ -15,7 +15,7 @@ RL_Sim::RL_Sim(int argc, char **argv)
 
     if (argc < 3)
     {
-        std::cout << LOGGER::ERROR << "Usage: " << argv[0] << " robot_name scene_name" << std::endl;
+        std::cout << LOGGER::ERROR << "Usage: " << argv[0] << " robot_name scene_name [basic_walk|dreamwaq]" << std::endl;
         throw std::runtime_error("Invalid arguments");
     }
     else
@@ -24,7 +24,14 @@ RL_Sim::RL_Sim(int argc, char **argv)
         this->scene_name = argv[2];
     }
 
+    if (this->robot_name != "0315")
+        throw std::invalid_argument("Only robot 0315 is supported");
+    if (scene_name.find("..") != std::string::npos || std::filesystem::path(scene_name).is_absolute())
+        throw std::invalid_argument("Scene must be a relative MuJoCo scene name");
     this->ang_vel_axis = "body";
+    this->InitRL(std::string("0315/") + (argc > 3 ? argv[3] : "basic_walk"));
+    const auto scene_path = std::filesystem::path(CMAKE_CURRENT_SOURCE_DIR) / "../rl_sar_zoo/0315_description/mjcf" / (scene_name + ".xml");
+    if (!std::filesystem::is_regular_file(scene_path)) throw std::invalid_argument("Scene does not exist: " + scene_name);
 
     // now launch mujoco
     std::cout << LOGGER::INFO << "[MuJoCo] Launching..." << std::endl;
@@ -61,8 +68,20 @@ RL_Sim::RL_Sim(int argc, char **argv)
     sim = std::make_unique<mj::Simulate>(
         std::make_unique<mj::GlfwAdapter>(),
         &cam, &opt, &pert, /* is_passive = */ false);
+    sim->run = 0;
+    simulation_running = false;
+
+    // Keep the suspended keyframe still until TITA has a valid first RL command.
+    tita_waiting_for_rl = this->robot_name == "tita";
+    if (tita_waiting_for_rl)
+    {
+        sim->run = 0;
+        simulation_running = false;
+    }
 
     std::string filename = std::string(CMAKE_CURRENT_SOURCE_DIR) + "/../rl_sar_zoo/" + this->robot_name + "_description/mjcf/" + this->scene_name + ".xml";
+    if (this->robot_name == "tita" && this->scene_name == "scene")
+        filename = std::string(POLICY_DIR) + "/tita/mjlab/scene.xml";
 
     // start physics thread
     std::thread physicsthreadhandle(&PhysicsThread, sim.get(), filename.c_str());
@@ -82,7 +101,10 @@ RL_Sim::RL_Sim(int argc, char **argv)
     this->mj_data = d;
     if (this->mj_model && this->mj_data)
     {
+        this->mj_model->opt.timestep = this->params.Get<double>("dt");
         mj_resetDataKeyframe(this->mj_model, this->mj_data, 0);
+        if (this->robot_name == "tita")
+            this->mj_data->qpos[2] = this->params.Get<float>("suspend_height", 0.44f);
         mj_forward(this->mj_model, this->mj_data);
 
         // Auto-enable camera tracking on torso
@@ -114,9 +136,6 @@ RL_Sim::RL_Sim(int argc, char **argv)
     }
     this->SetupSysJoystick("/dev/input/js0", 16); // 16 bits joystick
 
-    // read params from yaml
-    this->ReadYaml(this->robot_name, "base.yaml");
-
     // auto load FSM by robot_name
     if (FSMManager::GetInstance().IsTypeSupported(this->robot_name))
     {
@@ -147,13 +166,20 @@ RL_Sim::RL_Sim(int argc, char **argv)
     }
 
     // loop
-    this->loop_control = std::make_shared<LoopFunc>("loop_control", this->params.Get<float>("dt"), std::bind(&RL_Sim::RobotControl, this));
-    this->loop_rl = std::make_shared<LoopFunc>("loop_rl", this->params.Get<float>("dt") * this->params.Get<int>("decimation"), std::bind(&RL_Sim::RunModel, this));
+    mjcb_control = &RL_Sim::TitaPhysicsControl;
+    this->loop_control = std::make_shared<LoopFunc>("loop_control", this->params.Get<float>("dt"), [this]() {
+        const std::lock_guard<std::recursive_mutex> lock(sim->mtx);
+        if (!sim->exitrequest.load() && !sim->run)
+            this->RobotControl();
+    });
     this->loop_control->start();
-    this->loop_rl->start();
+    // Inference runs on simulation time from the physics callback.
 
     // keyboard
-    this->loop_keyboard = std::make_shared<LoopFunc>("loop_keyboard", 0.05, std::bind(&RL_Sim::KeyboardInterface, this));
+    this->loop_keyboard = std::make_shared<LoopFunc>("loop_keyboard", 0.05, [this]() {
+        const std::lock_guard<std::recursive_mutex> lock(sim->mtx);
+        KeyboardInterface();
+    });
     this->loop_keyboard->start();
 
     // joystick
@@ -175,6 +201,8 @@ RL_Sim::RL_Sim(int argc, char **argv)
 
     // Start UDP remote control server
     this->StartUdpServer();
+    simulation_running = true;
+    sim->run = 1;
 
     std::cout << LOGGER::INFO << "RL_Sim start" << std::endl;
 
@@ -186,11 +214,13 @@ RL_Sim::~RL_Sim()
 {
     // Clear static instance pointer
     instance = nullptr;
+    mjcb_control = nullptr;
 
     // Shutdown UDP server
     udp_running.store(false);
     if (udp_socket_fd >= 0)
     {
+        shutdown(udp_socket_fd, SHUT_RDWR);
         close(udp_socket_fd);
         udp_socket_fd = -1;
     }
@@ -202,7 +232,6 @@ RL_Sim::~RL_Sim()
     this->loop_keyboard->shutdown();
     this->loop_joystick->shutdown();
     this->loop_control->shutdown();
-    this->loop_rl->shutdown();
 #ifdef PLOT
     this->loop_plot->shutdown();
 #endif
@@ -248,10 +277,12 @@ void RL_Sim::SetCommand(const RobotCommand<float> *command)
         }
         for (int i = 0; i < this->params.Get<int>("num_of_dofs"); ++i)
         {
-            mj_data->ctrl[this->params.Get<std::vector<int>>("joint_mapping")[i]] =
+            const float torque =
                 command->motor_command.tau[i] +
                 command->motor_command.kp[i] * (command->motor_command.q[i] - mj_data->sensordata[this->params.Get<std::vector<int>>("joint_mapping")[i]]) +
                 command->motor_command.kd[i] * (command->motor_command.dq[i] - mj_data->sensordata[this->params.Get<std::vector<int>>("joint_mapping")[i] + this->params.Get<int>("num_of_dofs")]);
+            const float limit = params.Get<std::vector<float>>("torque_limits")[i];
+            mj_data->ctrl[params.Get<std::vector<int>>("joint_mapping")[i]] = std::clamp(torque, -limit, limit);
         }
     }
 }
@@ -261,6 +292,9 @@ void RL_Sim::RobotControl()
     // Lock the sim mutex once for the entire control cycle to prevent race conditions
     const std::lock_guard<std::recursive_mutex> lock(sim->mtx);
 
+    if (!tita_waiting_for_rl)
+        simulation_running = sim->run != 0;
+
     this->GetState(&this->robot_state);
 
     // Apply UDP remote control commands BEFORE StateController
@@ -269,7 +303,8 @@ void RL_Sim::RobotControl()
     float uyaw = this->udp_cmd_yaw.load();
     // UDP non-zero overrides everything; UDP zero only applies if joystick is not active
     // (avoids getting stuck when releasing the on-screen joystick)
-    if (ux != 0.0f || uy != 0.0f || uyaw != 0.0f || !this->sys_js_active)
+    if (udp_commands_received.load() &&
+        (ux != 0.0f || uy != 0.0f || uyaw != 0.0f || !this->sys_js_active))
     {
         this->control.x = ux;
         this->control.y = uy;
@@ -286,14 +321,56 @@ void RL_Sim::RobotControl()
         default: break;
     }
 
+    // Reset outside mj_step: finish this physics step, then let the paused loop reset.
+    if (tita_in_physics_control && (this->control.current_keyboard == Input::Keyboard::R ||
+        this->control.current_gamepad == Input::Gamepad::RB_Y))
+    {
+        sim->run = 0;
+        simulation_running = false;
+        return;
+    }
+    const bool was_active = rl_init_done;
     this->StateController(&this->robot_state, &this->robot_command);
+    if (!was_active && rl_init_done)
+    {
+        policy_epoch = mj_data->time;
+        next_policy_time = policy_epoch + params.Get<double>("dt") * params.Get<int>("decimation");
+    }
+    if (rl_init_done && simulation_running && mj_data->time + 1e-9 >= next_policy_time)
+    {
+        try
+        {
+            RunModel();
+            next_policy_time += params.Get<double>("dt") * params.Get<int>("decimation");
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << LOGGER::ERROR << error.what() << std::endl;
+            rl_init_done = false;
+            fsm.RequestStateChange("RLFSMStatePassive");
+            robot_command.motor_command.kp.assign(16, 0);
+            robot_command.motor_command.kd.assign(16, 0);
+            robot_command.motor_command.tau.assign(16, 0);
+        }
+    }
 
     if (this->control.current_keyboard == Input::Keyboard::R || this->control.current_gamepad == Input::Gamepad::RB_Y)
     {
         if (this->mj_model && this->mj_data)
         {
             mj_resetDataKeyframe(this->mj_model, this->mj_data, 0);
+            this->rl_init_done = false;
+            this->fsm.RequestStateChange("RLFSMStatePassive");
+            tita_control_time = -1;
+            if (this->robot_name == "tita")
+                this->mj_data->qpos[2] = this->params.Get<float>("suspend_height", 0.44f);
             mj_forward(this->mj_model, this->mj_data);
+            if (this->robot_name == "tita")
+            {
+                this->rl_init_done = false;
+                this->fsm.RequestStateChange("RLFSMStatePassive");
+                tita_waiting_for_rl = true;
+            }
         }
     }
     if (this->control.current_keyboard == Input::Keyboard::Enter || this->control.current_gamepad == Input::Gamepad::RB_X)
@@ -314,6 +391,31 @@ void RL_Sim::RobotControl()
     this->control.ClearInput();
 
     this->SetCommand(&this->robot_command);
+    if (tita_waiting_for_rl)
+    {
+        simulation_running = this->rl_init_done;
+        sim->run = simulation_running ? 1 : 0;
+        if (simulation_running)
+        {
+            tita_waiting_for_rl = false;
+            tita_control_time = this->mj_data->time;
+            std::cout << std::endl << LOGGER::INFO << "TITA released directly into RL" << std::endl;
+        }
+    }
+}
+
+void RL_Sim::TitaPhysicsControl(const mjModel* model, mjData* data)
+{
+    auto* self = instance;
+    if (!self || self->mj_model != model || self->mj_data != data || !self->sim->run ||
+        self->tita_waiting_for_rl || self->tita_in_physics_control ||
+        (self->tita_control_time >= 0 && data->time - self->tita_control_time + 1e-9 < self->params.Get<double>("dt")))
+        return;
+    // mj_forward during reset/render may invoke this callback again at the same time.
+    self->tita_in_physics_control = true;
+    self->tita_control_time = data->time;
+    self->RobotControl();
+    self->tita_in_physics_control = false;
 }
 
 void RL_Sim::SetupSysJoystick(const std::string& device, int bits)
@@ -330,6 +432,7 @@ void RL_Sim::SetupSysJoystick(const std::string& device, int bits)
 
 void RL_Sim::GetSysJoystick()
 {
+    const std::lock_guard<std::recursive_mutex> lock(sim->mtx);
     // Clear all button event states
     for (int i = 0; i < 20; ++i)
     {
@@ -401,13 +504,14 @@ void RL_Sim::GetSysJoystick()
     float lx = -float(this->sys_js_axis[0]) / float(this->sys_js_max_value);
     float rx = -float(this->sys_js_axis[3]) / float(this->sys_js_max_value);
 
-    bool has_input = (ly != 0.0f || lx != 0.0f || rx != 0.0f);
+    const auto command = Control::JoystickCommand(ly, lx, rx, this->robot_name == "tita");
+    bool has_input = (command[0] != 0.0f || command[1] != 0.0f || command[2] != 0.0f);
 
     if (has_input)
     {
-        this->control.x = ly;
-        this->control.y = lx;
-        this->control.yaw = rx;
+        this->control.x = command[0];
+        this->control.y = command[1];
+        this->control.yaw = command[2];
         this->sys_js_active = true;
     }
     else if (this->sys_js_active)
@@ -423,11 +527,8 @@ void RL_Sim::RunModel()
 {
     if (this->rl_init_done && simulation_running)
     {
-        this->episode_length_buf += 1;
         this->obs.ang_vel = this->robot_state.imu.gyroscope;
-        this->obs.commands[0] = this->control.x;
-        this->obs.commands[1] = this->control.y;
-        this->obs.commands[2] = this->control.yaw;
+        UpdateBasicWalkCommands({control.x, control.y, control.yaw});
         //not currently available for non-ros mujoco version
         // if (this->control.navigation_mode)
         // {
@@ -442,18 +543,11 @@ void RL_Sim::RunModel()
         this->obs.actions = this->Forward();
         this->ComputeOutput(this->obs.actions, this->output_dof_pos, this->output_dof_vel, this->output_dof_tau);
 
-        if (!this->output_dof_pos.empty())
-        {
-            output_dof_pos_queue.push(this->output_dof_pos);
-        }
-        if (!this->output_dof_vel.empty())
-        {
-            output_dof_vel_queue.push(this->output_dof_vel);
-        }
-        if (!this->output_dof_tau.empty())
-        {
-            output_dof_tau_queue.push(this->output_dof_tau);
-        }
+        robot_command.motor_command.q = output_dof_pos;
+        robot_command.motor_command.dq = output_dof_vel;
+        robot_command.motor_command.kp = params.Get<std::vector<float>>("rl_kp");
+        robot_command.motor_command.kd = params.Get<std::vector<float>>("rl_kd");
+        robot_command.motor_command.tau.assign(16, 0);
 
         // this->TorqueProtect(this->output_dof_tau);
         // this->AttitudeProtect(this->robot_state.imu.quaternion, 75.0f, 75.0f);
@@ -471,41 +565,13 @@ void RL_Sim::RunModel()
 
 std::vector<float> RL_Sim::Forward()
 {
-    std::unique_lock<std::mutex> lock(this->model_mutex, std::try_to_lock);
-
-    // If model is being reinitialized, return previous actions to avoid blocking
-    if (!lock.owns_lock())
-    {
-        std::cout << LOGGER::WARNING << "Model is being reinitialized, using previous actions" << std::endl;
-        return this->obs.actions;
-    }
-
-    std::vector<float> clamped_obs = this->ComputeObservation();
-
-    std::vector<float> actions;
-    if (this->params.Get<std::vector<int>>("observations_history").size() != 0)
-    {
-        this->history_obs_buf.insert(clamped_obs);
-        this->history_obs = this->history_obs_buf.get_obs_vec(this->params.Get<std::vector<int>>("observations_history"));
-        actions = this->model->forward({this->history_obs});
-    }
-    else
-    {
-        actions = this->model->forward({clamped_obs});
-    }
-
-    if (!this->params.Get<std::vector<float>>("clip_actions_upper").empty() && !this->params.Get<std::vector<float>>("clip_actions_lower").empty())
-    {
-        return clamp(actions, this->params.Get<std::vector<float>>("clip_actions_lower"), this->params.Get<std::vector<float>>("clip_actions_upper"));
-    }
-    else
-    {
-        return actions;
-    }
+    if (config_name == "dreamwaq") return ForwardDreamWaQ();
+    return ForwardBasicWalk(mj_data->time - policy_epoch);
 }
 
 void RL_Sim::Plot()
 {
+#ifdef PLOT
     this->plot_t.erase(this->plot_t.begin());
     this->plot_t.push_back(this->motiontime);
     plt::cla();
@@ -523,6 +589,7 @@ void RL_Sim::Plot()
     }
     // plt::legend();
     plt::pause(0.01);
+#endif
 }
 
 void RL_Sim::StartUdpServer()
@@ -603,6 +670,7 @@ void RL_Sim::UdpReceiveLoop()
             udp_cmd_x.store(x);
             udp_cmd_y.store(y);
             udp_cmd_yaw.store(yaw);
+            udp_commands_received.store(true);
 
             if (state_str == "getup") udp_cmd_state.store(1);
             else if (state_str == "locomotion") udp_cmd_state.store(2);
@@ -632,7 +700,24 @@ void signalHandler(int signum)
 
 int main(int argc, char **argv)
 {
-    signal(SIGINT, signalHandler);
-    RL_Sim rl_sar(argc, argv);
-    return 0;
+    try
+    {
+        if ((argc == 3 || argc == 4) && std::string(argv[1]) == "--validate-model")
+        {
+            const std::string policy = argc == 4 ? argv[3] : "basic_walk";
+            if (policy == "dreamwaq") RL::ValidateDreamWaQModel(argv[2]);
+            else if (policy == "basic_walk") RL::ValidateBasicWalkModel(argv[2]);
+            else throw std::invalid_argument("Unknown V2 policy");
+            std::cout << "Valid V2 " << policy << " ONNX\n";
+            return 0;
+        }
+        signal(SIGINT, signalHandler);
+        RL_Sim rl_sar(argc, argv);
+        return 0;
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << LOGGER::ERROR << error.what() << '\n';
+        return 1;
+    }
 }

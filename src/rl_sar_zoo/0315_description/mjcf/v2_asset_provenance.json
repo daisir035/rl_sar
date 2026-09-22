@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "interpretation": "derived_v2_16dof",
+  "strict_remote_equivalence": false,
+  "export_ready": true,
+  "hardware_verified": false,
+  "sources": {
+    "alternative_pcb_v2.urdf.original": {
+      "sha256": "87489fa117a5ffd42380dddaba6aafe2d4f2107b1f48ae8b8f22e050e9a16822"
+    },
+    "alternative_pcb_v2_pinocchio.urdf.original": {
+      "sha256": "c61cdd9a24d071a08728f11e059a1182fe22dce333505fc8fd9727372597e599"
+    },
+    "local_wheel_conversion.urdf.original": {
+      "sha256": "3a7a5c4108c28ae2eb8faaf2d925e7d150810aa8d4f76746308418120b9390ca"
+    },
+    "pcb_v2.urdf.original": {
+      "sha256": "0dfc99afe06cadb806c94a9014c47878e56c8a1a43c2a6c01e741b9c8b51d941"
+    },
+    "primary_pcb_v2_pinocchio.urdf.original": {
+      "sha256": "605a8954355c8968c9957b3e3425267b635c36810d5983fc57f9d650a170ab22"
+    },
+    "robot_cfg.yaml.original": {
+      "sha256": "4e53173a9c6892216949fb1f5aaadaf371da078b268ff01b884f9d424db0bf8d"
+    },
+    "topsun_dog.urdf.original": {
+      "sha256": "d258f06cd1fd07278810c5e9b055cb2de3ee356f86c1c41b24f8ef902f3ae699"
+    }
+  },
+  "primary_remote_path": "/share/locomotion/v2/config/pcb_v2.urdf",
+  "alternative_remote_path": "/home/nvidia/loco_zju/output/arm/loco_rl_deploy/share/locomotion/model/pcb_v2.urdf",
+  "derived_urdf_sha256": "bf455b296a21eb94105d4c70593c53b057c95663a3b3fa733871d15759902757",
+  "source_comparisons": {
+    "primary_pcb_v2_pinocchio": "Same primary robot mechanics; omits world/floating_base.",
+    "alternative_pcb_v2": "Older body/leg parameters; base mass 10.102kg vs primary12.102kg. Supplies explicit .0875m radius/.035m width tire cylinders in frames offset laterally14.5mm.",
+    "alternative_pcb_v2_pinocchio": "Differs from alternative pcb_v2 only in base mass12.102kg. Also fixes all four feet.",
+    "topsun_dog": "Only base/lidar/top-IMU/front-camera frames; no robot inertials, leg joints or wheel geometry."
+  },
+  "sim_joint_order": [
+    "FL_hip_joint",
+    "FL_thigh_joint",
+    "FL_calf_joint",
+    "FL_wheel_joint",
+    "FR_hip_joint",
+    "FR_thigh_joint",
+    "FR_calf_joint",
+    "FR_wheel_joint",
+    "RL_hip_joint",
+    "RL_thigh_joint",
+    "RL_calf_joint",
+    "RL_wheel_joint",
+    "RR_hip_joint",
+    "RR_thigh_joint",
+    "RR_calf_joint",
+    "RR_wheel_joint"
+  ],
+  "wheel_geometry": {
+    "FL": {
+      "origin": [
+        0.0,
+        0.046297,
+        -0.25
+      ],
+      "tire_origin": [
+        0.0,
+        -0.0005,
+        0.0
+      ],
+      "radius": 0.0875,
+      "width": 0.035
+    },
+    "FR": {
+      "origin": [
+        0.0,
+        -0.046297,
+        -0.25
+      ],
+      "tire_origin": [
+        0.0,
+        0.0005,
+        0.0
+      ],
+      "radius": 0.0875,
+      "width": 0.035
+    },
+    "RL": {
+      "origin": [
+        0.0,
+        0.046297,
+        -0.25
+      ],
+      "tire_origin": [
+        0.0,
+        -0.0005,
+        0.0
+      ],
+      "radius": 0.0875,
+      "width": 0.035
+    },
+    "RR": {
+      "origin": [
+        0.0,
+        -0.046297,
+        -0.25
+      ],
+      "tire_origin": [
+        0.0,
+        0.0005,
+        0.0
+      ],
+      "radius": 0.0875,
+      "width": 0.035
+    }
+  },
+  "limits": {
+    "effort_nm": {
+      "legs": 45,
+      "wheels": 24
+    },
+    "declared_velocity_rad_s": {
+      "legs": 20.6,
+      "wheels": 34
+    },
+    "effort_source": "robot_cfg.yaml:hardwareCfg.motorCmdLimit.ffTorque",
+    "firmware_total_pd_torque_verified": false,
+    "physical_speed_limit_enforced": false
+  },
+  "limitations": [
+    {
+      "id": "intentional_local_wheel_conversion",
+      "blocks_export": false,
+      "blocks_hardware_certification": false,
+      "detail": "User confirmed the local 16-DOF conversion is intentional. Preserve its wheel names and axes, with primary foot origins/inertials and unlimited continuous rotation. Remote kinematic URDFs fix the foot joints; no strict byte/model equivalence is claimed."
+    },
+    {
+      "id": "detailed_wheel_mesh_unavailable",
+      "blocks_export": false,
+      "blocks_hardware_certification": true,
+      "detail": "Primary detailed foot collision mesh replaced by alternative remote tire cylinder (radius .0875m, width .035m), translated into the primary foot frame. Original hub cylinder retained."
+    },
+    {
+      "id": "total_effort_cap_assumed",
+      "blocks_export": false,
+      "blocks_hardware_certification": true,
+      "detail": "Declared feedforward bounds 45/24Nm are used as simulation total effort caps, not verified firmware total PD torque limits."
+    },
+    {
+      "id": "contact_and_passive_dynamics_uncalibrated",
+      "blocks_export": false,
+      "blocks_hardware_certification": true,
+      "detail": "Existing MJCF contact materials, exclusions, damping, frictionloss and armature retained as simulation assumptions; absent from primary URDF."
+    },
+    {
+      "id": "body_visual_mesh_provenance_unverified",
+      "blocks_export": false,
+      "blocks_hardware_certification": true,
+      "detail": "Existing local base/leg visual meshes retained; they do not define collision or inertial properties."
+    }
+  ]
+}

@@ -112,24 +112,16 @@ std::vector<float> ObservationBuffer::get_obs_vec(std::vector<int> obs_ids)
         return std::vector<float>();
     }
 
-    // Calculate output size
-    int output_size = 0;
+    // obs_ids are history ages, not observation-term indices.
     for (int obs_id : obs_ids)
     {
-        if (obs_id >= 0 && obs_id < static_cast<int>(obs_dims.size()))
-        {
-            output_size += obs_dims[obs_id];
-        }
-    }
-
-    if (output_size == 0)
-    {
-        return std::vector<float>();
+        if (obs_id < 0 || obs_id >= history_length)
+            throw std::out_of_range("Observation history age out of range");
     }
 
     // Create output vector
     std::vector<float> output;
-    output.reserve(num_envs * history_length * output_size);
+    output.reserve(num_envs * obs_ids.size() * num_obs_total);
 
     if (this->priority == "time")
     {

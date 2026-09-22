@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
 # Quick launcher for rl_sar pro GUI
 
-cd "$(dirname "$0")"
+set -euo pipefail
+root="$(cd "$(dirname "$0")" && pwd)"
+cd "$root"
 
-if [ "$1" == "progui" ] || [ "$1" == "pro" ]; then
+if [ "${1:-}" == "progui" ] || [ "${1:-}" == "pro" ]; then
     echo "Launching sim2sim_gui_pro.py ..."
-    python3 scripts/sim2sim_gui_pro.py
+    gui_python="${RL_SAR_PYTHON:-$root/.venv/bin/python}"
+    if [ ! -x "$gui_python" ]; then
+        echo "Missing GUI runtime: install requirements-gui.txt into $root/.venv" >&2
+        exit 1
+    fi
+    exec env -u LD_LIBRARY_PATH "$gui_python" scripts/sim2sim_gui_pro.py
 else
     echo "Usage: ./yolo progui"
     echo "       ./yolo pro"

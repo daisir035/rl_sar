@@ -1,0 +1,491 @@
+{
+  "source_filename": "/opt/robot_lab/loco_rl_deploy/share/locomotion/v2/config/robot_cfg.yaml",
+  "source_sha256": "4e53173a9c6892216949fb1f5aaadaf371da078b268ff01b884f9d424db0bf8d",
+  "profile": "remote_v2_basic_walk_v1",
+  "runtime": {
+    "library_sha256": "d171d83b39b3a451b77bc162f2a1f746773b24e91ef0b1feb2efedb78f7499c3",
+    "executable_sha256": "f37971e0025208ee99cc9c76a05c0edbde0a4927aba819ff831ea115aa835eed",
+    "reference_model_sha256": "87bdbb1186caf5ae34772cbd4fb7331820cc45099582cd3a6d3dacfbe6ffd80c",
+    "policy_dt": 0.02,
+    "history_order": "oldest_to_newest",
+    "history_reset": "zeros",
+    "command_scale": [1.0, 1.0, 1.0],
+    "command_rate_per_tick": [0.06, 0.06, 0.08],
+    "command_snap_threshold": 0.01,
+    "phase_stop_thresholds": [1.5, 0.04, 0.04],
+    "phase_stop_crossing": "previous_phase < 0.5 and current_phase > 0.5",
+    "clock": "remote steady_clock; simulation nominal 20 ms ticks",
+    "previous_action": "wheel_gated_before_clipping_and_scaling",
+    "raw_action_clip": 100.0,
+    "wheel_target_clip": 100.0,
+    "leg_target_clip": null,
+    "hardware_limits_status": "declared q/dq clamp return values discarded by host; ffTorque bounds are not total PD effort caps; firmware unknown"
+  },
+  "model": {
+    "name": "policy_20260602_basic_move.onnx",
+    "modelName": "basic_move",
+    "description": "Common walking policy for follow-up task primarily for V2",
+    "version": "v1.0.0",
+    "commandDeadThreshold": 0.02,
+    "dofIndexMap": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "subMode": "ONNX_MODE0",
+    "subModeId": 81,
+    "defaultDofPos": [
+      -0.0,
+      0.79,
+      -1.43,
+      0.0,
+      0.79,
+      -1.43,
+      -0.0,
+      -0.79,
+      1.43,
+      0.0,
+      -0.79,
+      1.43,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "rlKp": [
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "rlKd": [
+      2.5,
+      2.5,
+      2.5,
+      2.5,
+      2.5,
+      2.5,
+      2.5,
+      2.5,
+      2.5,
+      2.5,
+      2.5,
+      2.5,
+      0.6,
+      0.6,
+      0.6,
+      0.6
+    ],
+    "cycleTime": 0.55,
+    "usePhase": true,
+    "maxLinearVelX": 1.3,
+    "minLinearVelX": -1.3,
+    "maxLinearVelY": 0.8,
+    "minLinearVelY": -0.8,
+    "maxAngularVelZ": 0.8,
+    "minAngularVelZ": -0.8,
+    "observationHistorySize": 10,
+    "singleObservationSize": 55,
+    "observationComponents": [
+      "base_ang_vel",
+      "projected_gravity",
+      "command",
+      "phase_sin",
+      "phase_cos",
+      "joint_pos",
+      "joint_vel",
+      "prev_action"
+    ],
+    "observationComponentSizes": [
+      3,
+      3,
+      3,
+      1,
+      1,
+      12,
+      16,
+      16
+    ],
+    "observationMin": -360.0,
+    "observationMax": 360.0,
+    "linearVelScale": 1.0,
+    "angularVelScale": 0.25,
+    "dofPos": 1.0,
+    "dofVel": 0.05,
+    "actionScale": [
+      0.25,
+      0.25,
+      0.25,
+      0.25,
+      0.25,
+      0.25,
+      0.25,
+      0.25,
+      0.25,
+      0.25,
+      0.25,
+      0.25,
+      5,
+      5,
+      5,
+      5
+    ]
+  },
+  "motor_cmd_limits": {
+    "pos": [
+      [
+        -0.61056,
+        0.34889
+      ],
+      [
+        -2.2,
+        2.05
+      ],
+      [
+        -2.7475,
+        1.4741
+      ],
+      [
+        -0.34889,
+        0.61056
+      ],
+      [
+        -2.2,
+        2.05
+      ],
+      [
+        -2.7475,
+        1.4741
+      ],
+      [
+        -0.61056,
+        0.34889
+      ],
+      [
+        -2.05,
+        2.2
+      ],
+      [
+        -1.4741,
+        2.7475
+      ],
+      [
+        -0.34889,
+        0.61056
+      ],
+      [
+        -2.05,
+        2.2
+      ],
+      [
+        -1.4741,
+        2.7475
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "vel": [
+      [
+        -20.6,
+        20.6
+      ],
+      [
+        -20.6,
+        20.6
+      ],
+      [
+        -20.6,
+        20.6
+      ],
+      [
+        -20.6,
+        20.6
+      ],
+      [
+        -20.6,
+        20.6
+      ],
+      [
+        -20.6,
+        20.6
+      ],
+      [
+        -20.6,
+        20.6
+      ],
+      [
+        -20.6,
+        20.6
+      ],
+      [
+        -20.6,
+        20.6
+      ],
+      [
+        -20.6,
+        20.6
+      ],
+      [
+        -20.6,
+        20.6
+      ],
+      [
+        -20.6,
+        20.6
+      ],
+      [
+        -34.0,
+        34.0
+      ],
+      [
+        -34.0,
+        34.0
+      ],
+      [
+        -34.0,
+        34.0
+      ],
+      [
+        -34.0,
+        34.0
+      ]
+    ],
+    "kp": [
+      [
+        0,
+        500.0
+      ],
+      [
+        0,
+        500.0
+      ],
+      [
+        0,
+        500.0
+      ],
+      [
+        0,
+        500.0
+      ],
+      [
+        0,
+        500.0
+      ],
+      [
+        0,
+        500.0
+      ],
+      [
+        0,
+        500.0
+      ],
+      [
+        0,
+        500.0
+      ],
+      [
+        0,
+        500.0
+      ],
+      [
+        0,
+        500.0
+      ],
+      [
+        0,
+        500.0
+      ],
+      [
+        0,
+        500.0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "kd": [
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ],
+      [
+        0,
+        5.0
+      ]
+    ],
+    "ffTorque": [
+      [
+        -45.0,
+        45.0
+      ],
+      [
+        -45.0,
+        45.0
+      ],
+      [
+        -45.0,
+        45.0
+      ],
+      [
+        -45.0,
+        45.0
+      ],
+      [
+        -45.0,
+        45.0
+      ],
+      [
+        -45.0,
+        45.0
+      ],
+      [
+        -45.0,
+        45.0
+      ],
+      [
+        -45.0,
+        45.0
+      ],
+      [
+        -45.0,
+        45.0
+      ],
+      [
+        -45.0,
+        45.0
+      ],
+      [
+        -45.0,
+        45.0
+      ],
+      [
+        -45.0,
+        45.0
+      ],
+      [
+        -24.0,
+        24.0
+      ],
+      [
+        -24.0,
+        24.0
+      ],
+      [
+        -24.0,
+        24.0
+      ],
+      [
+        -24.0,
+        24.0
+      ]
+    ]
+  }
+}

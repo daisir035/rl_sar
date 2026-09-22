@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<robot name="unitree_robot">
+
+  <!-- 车体 -->
+  <link name="base_link">
+  </link>
+
+
+  <link name="rslidar">
+  </link>
+  <joint name="base_to_rslidar" type="fixed">
+    <parent link="base_link"/>
+    <child link="rslidar"/>
+    <origin xyz="0.33 0 0" rpy="1.9238049 0 1.5707963"/>
+  </joint>
+  
+  <link name="top_imu">
+  </link>
+  <joint name="top_imu_to_rslidar" type="fixed">
+    <parent link="rslidar"/>
+    <child link="top_imu"/>
+    <origin xyz="0.00420094 0.00425539 -0.00443511" rpy="-3.134 -0.00164369 -1.56778"/>
+  </joint>
+  
+  <link name="front_camera_optical_frame">
+  </link>
+  <joint name="front_camera_to_front_lidar" type="fixed">
+    <parent link="rslidar"/>
+    <child link="front_camera_optical_frame"/>
+    <origin xyz="0.007661 0.071322 0.028451" rpy="0.2765 -0.0113 3.1351"/>
+  </joint>
+ 
+
+</robot>

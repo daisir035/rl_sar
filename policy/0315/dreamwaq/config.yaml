@@ -1,0 +1,3 @@
+0315/dreamwaq:
+  deployment_profile: remote_v2_dreamwaq_v1
+  model_name: policy_0913-dwq-795.onnx

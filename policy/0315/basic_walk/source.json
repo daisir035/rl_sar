@@ -1,0 +1,11 @@
+{
+  "deployment_profile": "remote_v2_basic_walk_v1",
+  "source": "Read-only snapshot of /opt/robot_lab/loco_rl_deploy/share/locomotion/v2/model/policy_20260602_basic_move.onnx",
+  "source_sha256": "87bdbb1186caf5ae34772cbd4fb7331820cc45099582cd3a6d3dacfbe6ffd80c",
+  "local_sha256": "a947e35cb356df85e589e7570d7b146b51eefae31926e0982f107a51ea74d47b",
+  "local_change": "Only ONNX metadata added; graph and weights preserved. Existing remote reference policy, not trained by us.",
+  "remote_config_sha256": "4e53173a9c6892216949fb1f5aaadaf371da078b268ff01b884f9d424db0bf8d",
+  "remote_binary_sha256": "d171d83b39b3a451b77bc162f2a1f746773b24e91ef0b1feb2efedb78f7499c3",
+  "hardware_validation": "unverified; no robot execution",
+  "simulation_note": "Phase uses elapsed simulation seconds since entry; first inference nominally at 0.02 s. Remote uses steady-clock elapsed time. MuJoCo effort caps are simulation safeguards; firmware-side torque limits are unknown."
+}

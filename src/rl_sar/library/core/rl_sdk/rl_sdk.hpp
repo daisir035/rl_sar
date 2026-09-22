@@ -16,6 +16,7 @@
 #include <memory>
 #include <fstream>
 #include <mutex>
+#include <array>
 
 #include <yaml-cpp/yaml.h>
 #include "fsm.hpp"
@@ -120,6 +121,11 @@ struct Control
     float yaw = 0.0f;
     bool navigation_mode = false;
 
+    static std::array<float, 3> JoystickCommand(float ly, float lx, float rx, bool left_stick_yaw)
+    {
+        return {ly, left_stick_yaw ? 0.0f : lx, left_stick_yaw ? lx : rx};
+    }
+
     void SetKeyboard(Input::Keyboard keyboad)
     {
         if (current_keyboard != keyboad)
@@ -208,6 +214,11 @@ public:
     void InitOutputs();
     void InitControl();
     void InitRL(std::string robot_config_path);
+    static void ValidateBasicWalkModel(const std::string& model_path);
+    static void ValidateDreamWaQModel(const std::string& model_path);
+    void InitDreamWaQConfig();
+    std::vector<float> ForwardDreamWaQ();
+    std::vector<float> ForwardBasicWalk(double elapsed_seconds);
     void InitJointNum(size_t num_joints);
 
     // rl functions
@@ -240,6 +251,12 @@ public:
     bool simulation_running = true;
     std::string ang_vel_axis = "body";  // "world" or "body"
     unsigned long long episode_length_buf = 0;
+    bool phase_running = false;
+    double phase_stop_time = 0.0;
+    float phase_previous = 0.0f;
+    void UpdateBasicWalkPhase(double elapsed_seconds);
+    std::vector<float> processed_commands = {0, 0, 0};
+    void UpdateBasicWalkCommands(const std::vector<float>& velocity_commands);
     float motion_length = 0.0;
     int InverseJointMapping(int idx) const;
 

@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="pcb_v2_derived_simulation">
+  <!-- Single canonical model; standalone MuJoCo owns simulation controls. -->
+  <xacro:include filename="../urdf/0315.urdf" />
+</robot>

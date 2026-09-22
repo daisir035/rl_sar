@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>0315_description</name>
+  <version>3.0.0</version>
+  <description>The 0315_description package</description>
+  <maintainer email="fanziqi614@gmail.com">fan-ziqi</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>catkin</buildtool_depend>
+  <exec_depend>urdf</exec_depend>
+  <exec_depend>xacro</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <export>
+  </export>
+</package>

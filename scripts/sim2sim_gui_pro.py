@@ -33,7 +33,7 @@ from PyQt5.QtWebEngineWidgets import QWebEngineView, QWebEnginePage
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Robots that have MuJoCo mjcf/ descriptions
-MUJOCO_ROBOTS = {"0315", "b2", "b2w", "d1", "g1", "go2", "go2w"}
+MUJOCO_ROBOTS = {"0315"}
 
 FLASK_PORT = 5000
 
@@ -243,7 +243,7 @@ class Sim2SimGUIPro(QMainWindow):
         bl = QHBoxLayout()
         bl.addWidget(QLabel("Mode:"))
         self.build_mode_combo = QComboBox()
-        self.build_mode_combo.addItems(["-mj (MuJoCo)", "-m (CMake)", "Default (ROS)"])
+        self.build_mode_combo.addItems(["-mj (V2)"])
         bl.addWidget(self.build_mode_combo)
 
         self.btn_build = QPushButton("Build")
@@ -473,6 +473,7 @@ class Sim2SimGUIPro(QMainWindow):
             return
         self.populate_scenes(robot_name)
         self.populate_policies(robot_name)
+        self.btn_generate_terrain.setEnabled(robot_name != "tita")
 
     def populate_policies(self, robot_name):
         self.policy_combo.blockSignals(True)
@@ -483,6 +484,7 @@ class Sim2SimGUIPro(QMainWindow):
                 d for d in os.listdir(policy_dir)
                 if os.path.isdir(os.path.join(policy_dir, d))
                 and os.path.isfile(os.path.join(policy_dir, d, "config.yaml"))
+                and robot_name == "0315" and d in ("basic_walk", "dreamwaq")
             ])
             self.policy_combo.addItems(policies)
         self.policy_combo.blockSignals(False)
@@ -506,7 +508,7 @@ class Sim2SimGUIPro(QMainWindow):
             # Scan for .pt and .onnx files
             all_files = sorted([
                 f for f in os.listdir(policy_dir)
-                if (f.endswith(".pt") or f.endswith(".onnx"))
+                if f.endswith(".onnx")
                 and os.path.isfile(os.path.join(policy_dir, f))
             ])
             self.model_combo.addItems(all_files)
@@ -536,219 +538,53 @@ class Sim2SimGUIPro(QMainWindow):
     def _on_model_changed(self, model_name):
         self._update_model_status()
 
-    def _is_torchscript(self, filepath):
-        """Check if a .pt file is a valid TorchScript model."""
-        try:
-            import zipfile
-            with zipfile.ZipFile(filepath) as z:
-                names = z.namelist()
-                return any("code/" in n for n in names) or any("constants.pkl" in n for n in names)
-        except Exception:
-            return False
-
     def _update_model_status(self):
+        self.btn_convert.setEnabled(False)
+        self.btn_convert.hide()
         model = self.model_combo.currentText()
-        if not model:
-            self.lbl_model_status.setText("Model: (none)")
-            self.lbl_model_status.setStyleSheet("color: #888; font-size: 11px;")
-            self.btn_convert.setEnabled(False)
-            return
-
-        robot = self.robot_combo.currentText()
-        policy = self.policy_combo.currentText()
-        if not robot or not policy:
-            self.lbl_model_status.setText(f"Model: {model}")
-            self.lbl_model_status.setStyleSheet("color: #888; font-size: 11px;")
-            self.btn_convert.setEnabled(False)
-            return
-
-        filepath = os.path.join(PROJECT_ROOT, "policy", robot, policy, model)
-        if model.endswith(".onnx"):
-            self.lbl_model_status.setText(f"Model: {model} (ONNX, convert to TorchScript)")
-            self.lbl_model_status.setStyleSheet("color: #2196F3; font-size: 11px;")
-            self.btn_convert.setEnabled(True)
-            self.btn_convert.setText("ONNX→PT")
-        elif self._is_torchscript(filepath):
-            self.lbl_model_status.setText(f"Model: {model} (TorchScript OK)")
-            self.lbl_model_status.setStyleSheet("color: #4CAF50; font-size: 11px;")
-            self.btn_convert.setEnabled(False)
-            self.btn_convert.setText("Convert")
-        else:
-            self.lbl_model_status.setText(f"Model: {model} (checkpoint, needs convert)")
-            self.lbl_model_status.setStyleSheet("color: #ffa500; font-size: 11px;")
-            self.btn_convert.setEnabled(True)
-            self.btn_convert.setText("Convert")
+        self.lbl_model_status.setText(f"Model: {model}" if model else "Model: (none)")
 
     def _browse_model(self):
-        """Open file dialog to select a .pt or .onnx from any location."""
-        robot = self.robot_combo.currentText()
-        policy = self.policy_combo.currentText()
-        if not robot or not policy:
-            self.sim_log.append_log_colored(
-                "Error: select a robot and policy first\n", QColor(241, 76, 76)
-            )
-            return
-
         file_path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select Model File",
-            "",
-            "Model Files (*.pt *.onnx);;PyTorch (*.pt);;ONNX (*.onnx);;All Files (*)",
+            self, f"Import V2 {self.policy_combo.currentText()}", "", "ONNX (*.onnx)"
         )
         if not file_path:
             return
-
-        policy_dir = os.path.join(PROJECT_ROOT, "policy", robot, policy)
-        os.makedirs(policy_dir, exist_ok=True)
-
-        filename = os.path.basename(file_path)
-        dst = os.path.join(policy_dir, filename)
-
-        if os.path.abspath(file_path) == os.path.abspath(dst):
-            self.populate_models(robot, policy)
-            idx = self.model_combo.findText(filename)
-            if idx >= 0:
-                self.model_combo.setCurrentIndex(idx)
-            return
-
-        if os.path.exists(dst):
-            reply = QMessageBox.question(
-                self,
-                "File Exists",
-                f'"{filename}" already exists in the policy directory. Overwrite?',
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
-            )
-            if reply != QMessageBox.Yes:
-                return
-
         try:
-            import shutil
-            shutil.copy2(file_path, dst)
-            self.sim_log.append_log_colored(
-                f">>> Copied model to policy dir: {filename}\n", QColor(35, 209, 139)
-            )
-        except Exception as e:
-            self.sim_log.append_log_colored(
-                f">>> Failed to copy model: {e}\n", QColor(241, 76, 76)
-            )
-            return
-
-        self.populate_models(robot, policy)
-        idx = self.model_combo.findText(filename)
-        if idx >= 0:
-            self.model_combo.setCurrentIndex(idx)
+            from import_basic_walk import import_model
+            policy = self.policy_combo.currentText()
+            target = import_model(file_path, policy=policy)
+            self.populate_models("0315", policy)
+            self.model_combo.setCurrentText(target.name)
+        except Exception as error:
+            self.sim_log.append_log_colored(f"Import rejected: {error}\n", QColor(241, 76, 76))
 
     def _convert_current_checkpoint(self):
-        """Convert selected model to TorchScript (checkpoint or ONNX)."""
-        robot = self.robot_combo.currentText()
-        policy = self.policy_combo.currentText()
-        model = self.model_combo.currentText()
-        if not robot or not policy or not model:
-            return
-
-        src = os.path.join(PROJECT_ROOT, "policy", robot, policy, model)
-        if not os.path.isfile(src):
-            return
-
-        if model.endswith(".onnx"):
-            self._convert_onnx(src, robot, policy, model)
-        else:
-            self._convert_pt_checkpoint(src, robot, policy, model)
-
-    def _convert_pt_checkpoint(self, src, robot, policy, model):
-        """Convert training checkpoint .pt to TorchScript."""
-        base, ext = os.path.splitext(model)
-        out_name = f"{base}_torchscript{ext}"
-        dst = os.path.join(PROJECT_ROOT, "policy", robot, policy, out_name)
-
-        self.sim_log.append_log_colored(f">>> Converting checkpoint {model} -> {out_name}...\n", QColor(17, 168, 205))
-        try:
-            import importlib.util
-            spec = importlib.util.spec_from_file_location(
-                "convert_checkpoint",
-                os.path.join(PROJECT_ROOT, "scripts", "convert_checkpoint.py")
-            )
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            success = mod.convert(src, dst)
-            if success:
-                self.sim_log.append_log_colored(f">>> Done: {out_name}\n", QColor(35, 209, 139))
-                self.populate_models(robot, policy)
-                idx = self.model_combo.findText(out_name)
-                if idx >= 0:
-                    self.model_combo.setCurrentIndex(idx)
-            else:
-                self.sim_log.append_log_colored(">>> Conversion failed\n", QColor(241, 76, 76))
-        except Exception as e:
-            self.sim_log.append_log_colored(f">>> Conversion error: {e}\n", QColor(241, 76, 76))
-
-    def _convert_onnx(self, src, robot, policy, model):
-        """Convert ONNX model to TorchScript using project's convert_policy.py."""
-        base = os.path.splitext(model)[0]
-        out_name = f"{base}.pt"
-        dst = os.path.join(PROJECT_ROOT, "policy", robot, policy, out_name)
-
-        self.sim_log.append_log_colored(f">>> Converting ONNX {model} -> {out_name}...\n", QColor(17, 168, 205))
-        try:
-            convert_script = os.path.join(PROJECT_ROOT, "src", "rl_sar", "scripts", "convert_policy.py")
-            result = subprocess.run(
-                [sys.executable, convert_script, src],
-                capture_output=True, text=True, timeout=60
-            )
-            # convert_policy.py outputs to same dir as input with .pt extension
-            default_out = os.path.splitext(src)[0] + ".pt"
-            if result.returncode == 0 and os.path.isfile(default_out):
-                # Move to policy dir if different
-                if default_out != dst:
-                    import shutil
-                    shutil.move(default_out, dst)
-                self.sim_log.append_log_colored(f">>> Done: {out_name}\n", QColor(35, 209, 139))
-                self.populate_models(robot, policy)
-                idx = self.model_combo.findText(out_name)
-                if idx >= 0:
-                    self.model_combo.setCurrentIndex(idx)
-            else:
-                self.sim_log.append_log_colored(f">>> Conversion failed:\n{result.stderr}\n", QColor(241, 76, 76))
-        except subprocess.TimeoutExpired:
-            self.sim_log.append_log_colored(">>> Conversion timed out\n", QColor(241, 76, 76))
-        except Exception as e:
-            self.sim_log.append_log_colored(f">>> Conversion error: {e}\n", QColor(241, 76, 76))
+        self.sim_log.append_log_colored(
+            "Use an exported V2 basic_walk ONNX. Checkpoint conversion is unsupported.\n",
+            QColor(241, 76, 76),
+        )
 
     def _apply_model_selection(self):
-        """Update config.yaml model_name to the selected .pt file."""
-        robot = self.robot_combo.currentText()
         policy = self.policy_combo.currentText()
-        model = self.model_combo.currentText()
-        if not robot or not policy or not model:
+        if self.robot_combo.currentText() != "0315" or policy not in ("basic_walk", "dreamwaq"):
             return False
-
-        if model.endswith(".onnx"):
-            self.sim_log.append_log_colored("Error: ONNX file selected. Convert to TorchScript first.\n", QColor(241, 76, 76))
-            return False
-
-        config_path = os.path.join(PROJECT_ROOT, "policy", robot, policy, "config.yaml")
-        if not os.path.isfile(config_path):
-            return False
-
         try:
-            with open(config_path, "r") as f:
-                content = f.read()
-            new_content = re.sub(
-                r'(model_name\s*:\s*)["\']?[^"\'\n]+["\']?',
-                rf'\g<1>"{model}"',
-                content
-            )
-            with open(config_path, "w") as f:
-                f.write(new_content)
-            self.sim_log.append_log_colored(f">>> config.yaml model_name -> {model}\n", QColor(17, 168, 205))
+            from import_basic_walk import import_model
+            model = self.model_combo.currentText()
+            if not model or os.path.basename(model) != model:
+                return False
+            import_model(os.path.join(PROJECT_ROOT, "policy", "0315", policy, model), policy=policy)
             return True
-        except Exception as e:
-            self.sim_log.append_log_colored(f">>> Failed to update config.yaml: {e}\n", QColor(241, 76, 76))
+        except Exception as error:
+            self.sim_log.append_log_colored(f"Model rejected: {error}\n", QColor(241, 76, 76))
             return False
 
     def populate_scenes(self, robot_name):
         self.scene_combo.clear()
+        if robot_name == "tita":
+            self.scene_combo.addItem("scene")
+            return
         mjcf_dir = os.path.join(
             PROJECT_ROOT, "src", "rl_sar_zoo", f"{robot_name}_description", "mjcf"
         )
@@ -845,12 +681,7 @@ class Sim2SimGUIPro(QMainWindow):
     # ──────────────────────────────────────────────────────────
 
     def _get_build_args(self):
-        mode_text = self.build_mode_combo.currentText()
-        if "-mj" in mode_text:
-            return ["-mj"]
-        elif "-m" in mode_text:
-            return ["-m"]
-        return []
+        return ["-mj"]
 
     def start_build(self):
         if self.build_process and self.build_process.state() != QProcess.NotRunning:
@@ -865,7 +696,7 @@ class Sim2SimGUIPro(QMainWindow):
         self.build_process.setProcessChannelMode(QProcess.MergedChannels)
         self.build_process.readyReadStandardOutput.connect(self._on_build_output)
         self.build_process.finished.connect(self._on_build_finished)
-        self.build_process.start("bash", ["build.sh"] + self._get_build_args())
+        self.build_process.start("bash", ["-c", "cmake -S src/rl_sar -B cmake_build -DUSE_CMAKE=ON -DUSE_MUJOCO=ON && cmake --build cmake_build -j2"])
 
     def _on_build_output(self):
         if self.build_process:
@@ -928,6 +759,7 @@ class Sim2SimGUIPro(QMainWindow):
         # Apply selected model to config.yaml before launching
         if not self._apply_model_selection():
             self.sim_log.append_log_colored("Warning: could not update config.yaml model_name\n", QColor(245, 245, 67))
+            return
 
         self.sim_log.clear_log()
         self.sim_log.append_log_colored(f">>> Starting: {robot} / {scene}\n", QColor(35, 209, 139))
@@ -945,7 +777,7 @@ class Sim2SimGUIPro(QMainWindow):
         self.sim_process.setProcessChannelMode(QProcess.MergedChannels)
         self.sim_process.readyReadStandardOutput.connect(self._on_sim_output)
         self.sim_process.finished.connect(self._on_sim_finished)
-        self.sim_process.start(binary, [robot, scene])
+        self.sim_process.start(binary, [robot, scene, self.policy_combo.currentText()])
 
         # Switch to Remote Control tab
         self.tabs.setCurrentIndex(1)
@@ -994,6 +826,7 @@ class Sim2SimGUIPro(QMainWindow):
 
     def _start_bridge(self):
         if self.bridge_process and self.bridge_process.state() != QProcess.NotRunning:
+            self._load_remote_view()
             return
         bridge_script = os.path.join(PROJECT_ROOT, "scripts", "udp_remote_bridge.py")
         if not os.path.isfile(bridge_script):
@@ -1033,7 +866,7 @@ class Sim2SimGUIPro(QMainWindow):
         self.lbl_remote_status.setStyleSheet("color: #e94560; font-size: 11px;")
 
     def _load_remote_view(self):
-        url = f"http://127.0.0.1:{FLASK_PORT}/"
+        url = f"http://127.0.0.1:{FLASK_PORT}/?robot={self.robot_combo.currentText()}"
         self.web_view.setUrl(QUrl(url))
         self.lbl_remote_url.setText(url)
         self.lbl_remote_status.setText("Bridge: running")

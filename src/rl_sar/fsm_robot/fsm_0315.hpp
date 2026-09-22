@@ -12,23 +12,62 @@
 namespace fsm_0315_namespace
 {
 
+inline void PoseControl(RLFSMState& state, float& percent, const std::vector<float>& target)
+{
+    auto& rl = state.rl;
+    auto& command = state.fsm_command->motor_command;
+    const auto& initial = rl.now_state.motor_state;
+    const float duration = rl.params.Get<float>("pose_duration");
+    const float u = std::clamp(percent, 0.0f, 1.0f);
+    const auto kp = rl.params.Get<std::vector<float>>("fixed_kp");
+    const auto kd = rl.params.Get<std::vector<float>>("fixed_kd");
+    // Remote CubicSplinePos/Vel: preserve entry velocity, end at rest, then hold.
+    for (int i = 0; i < rl.params.Get<int>("num_of_dofs"); ++i)
+    {
+        const float delta = target[i] - initial.q[i];
+        command.q[i] = initial.q[i] + delta * u * u * (3 - 2 * u)
+            + initial.dq[i] * duration * u * (1 - u) * (1 - u);
+        command.dq[i] = delta * 6 * u * (1 - u) / duration
+            + initial.dq[i] * (1 - 4 * u + 3 * u * u);
+        command.kp[i] = kp[i];
+        command.kd[i] = kd[i];
+        command.tau[i] = 0;
+    }
+    for (int i : rl.params.Get<std::vector<int>>("wheel_indices"))
+    {
+        command.q[i] = 0;
+        command.kp[i] = 0;
+        if (u >= 1)
+            command.dq[i] = std::abs(rl.control.x) > .1f ? 18.0f * rl.control.x : 0.0f;
+    }
+    percent = std::min(1.0f, percent + rl.params.Get<float>("dt") / duration);
+}
+
 class RLFSMStatePassive : public RLFSMState
 {
 public:
     RLFSMStatePassive(RL *rl) : RLFSMState(*rl, "RLFSMStatePassive") {}
+    bool capture_pose = true;
 
     void Enter() override
     {
+        capture_pose = true;
         std::cout << LOGGER::NOTE << "Entered passive mode. Press '0' (Keyboard) or 'A' (Gamepad) to switch to RLFSMStateGetUp." << std::endl;
     }
 
     void Run() override
     {
+        if (capture_pose)
+        {
+            rl.now_state = *fsm_state;
+            capture_pose = false;
+        }
         for (int i = 0; i < rl.params.Get<int>("num_of_dofs"); ++i)
         {
+            fsm_command->motor_command.q[i] = rl.now_state.motor_state.q[i];
             fsm_command->motor_command.dq[i] = 0;
             fsm_command->motor_command.kp[i] = 0;
-            fsm_command->motor_command.kd[i] = 8;
+            fsm_command->motor_command.kd[i] = rl.params.Get<float>("passive_kd");
             fsm_command->motor_command.tau[i] = 0;
         }
     }
@@ -41,6 +80,8 @@ public:
         {
             return "RLFSMStateGetUp";
         }
+        if (rl.control.current_keyboard == Input::Keyboard::Num9 || rl.control.current_gamepad == Input::Gamepad::B)
+            return "RLFSMStateGetDown";
         return state_name_;
     }
 };
@@ -50,44 +91,19 @@ class RLFSMStateGetUp : public RLFSMState
 public:
     RLFSMStateGetUp(RL *rl) : RLFSMState(*rl, "RLFSMStateGetUp") {}
 
-    float percent_pre_getup = 0.0f;
     float percent_getup = 0.0f;
-    std::vector<float> pre_running_pos = {
-        0, 2.7, -2.8,
-        -0, 2.7, -2.8,
-        0, -2.7, 2.8,
-        -0, -2.7, 2.8,
-        3.68, 2.12, -1.72, -4.04
-    };
-    bool stand_from_passive = true;
 
     void Enter() override
     {
-        percent_pre_getup = 0.0f;
         percent_getup = 0.0f;
-        if (rl.fsm.previous_state_->GetStateName() == "RLFSMStatePassive")
-        {
-            stand_from_passive = true;
-        }
-        else
-        {
-            stand_from_passive = false;
-        }
         rl.now_state = *fsm_state;
         rl.start_state = rl.now_state;
     }
 
     void Run() override
     {
-        if(stand_from_passive)
-        {
-            if (Interpolate(percent_pre_getup, rl.now_state.motor_state.q, pre_running_pos, 1.0f, "Pre Getting up", true)) return;
-            if (Interpolate(percent_getup, pre_running_pos, rl.params.Get<std::vector<float>>("default_dof_pos"), 2.0f, "Getting up", true)) return;
-        }
-        else
-        {
-            if (Interpolate(percent_getup, rl.now_state.motor_state.q, rl.params.Get<std::vector<float>>("default_dof_pos"), 0.0f, "Getting up", true)) return;
-        }
+        PoseControl(*this, percent_getup, rl.params.Get<std::vector<float>>("stand_dof_pos",
+            rl.params.Get<std::vector<float>>("default_dof_pos")));
     }
 
     void Exit() override {}
@@ -128,14 +144,14 @@ public:
 
     void Run() override
     {
-        Interpolate(percent_getdown, rl.now_state.motor_state.q, rl.start_state.motor_state.q, 2.0f, "Getting down", true);
+        PoseControl(*this, percent_getdown, rl.params.Get<std::vector<float>>("lie_down_pos"));
     }
 
     void Exit() override {}
 
     std::string CheckChange() override
     {
-        if (rl.control.current_keyboard == Input::Keyboard::P || rl.control.current_gamepad == Input::Gamepad::LB_X || percent_getdown >= 1.0f)
+        if (rl.control.current_keyboard == Input::Keyboard::P || rl.control.current_gamepad == Input::Gamepad::LB_X)
         {
             return "RLFSMStatePassive";
         }
@@ -159,12 +175,12 @@ public:
         percent_transition = 0.0f;
         rl.episode_length_buf = 0;
 
-        rl.config_name = "my_policy";
         std::string robot_config_path = rl.robot_name + "/" + rl.config_name;
         try
         {
             rl.InitRL(robot_config_path);
             rl.now_state = *fsm_state;
+            rl.rl_init_done = true;
         }
         catch (const std::exception& e)
         {
@@ -176,7 +192,7 @@ public:
 
     void Run() override
     {
-        if (!rl.rl_init_done) rl.rl_init_done = true;
+        if (!rl.rl_init_done) return;
 
         std::cout << "\r\033[K" << std::flush << LOGGER::INFO << "RL Controller [" << rl.config_name << "] x:" << rl.control.x << " y:" << rl.control.y << " yaw:" << rl.control.yaw << std::flush;
         RLControl();

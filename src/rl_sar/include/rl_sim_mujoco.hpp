@@ -36,8 +36,10 @@
 #include "joystick.hh"
 #include "mujoco_utils.hpp"
 
+#ifdef PLOT
 #include "matplotlibcpp.h"
 namespace plt = matplotlibcpp;
+#endif
 
 class Button
 {
@@ -77,7 +79,6 @@ private:
     std::shared_ptr<LoopFunc> loop_keyboard;
     std::shared_ptr<LoopFunc> loop_joystick;
     std::shared_ptr<LoopFunc> loop_control;
-    std::shared_ptr<LoopFunc> loop_rl;
     std::shared_ptr<LoopFunc> loop_plot;
 
     // plot
@@ -90,6 +91,12 @@ private:
     mjData *mj_data;
     mjModel *mj_model;
     std::string scene_name;
+    bool tita_waiting_for_rl = false;
+    bool tita_in_physics_control = false;
+    mjtNum tita_control_time = -1;
+    double policy_epoch = 0;
+    double next_policy_time = 0;
+    static void TitaPhysicsControl(const mjModel* model, mjData* data);
 
     // joystick
     std::unique_ptr<Joystick> sys_js;
@@ -112,6 +119,7 @@ private:
     int udp_socket_fd = -1;
     std::thread udp_thread;
     std::atomic<bool> udp_running{false};
+    std::atomic<bool> udp_commands_received{false};
     std::atomic<float> udp_cmd_x{0.0f};
     std::atomic<float> udp_cmd_y{0.0f};
     std::atomic<float> udp_cmd_yaw{0.0f};

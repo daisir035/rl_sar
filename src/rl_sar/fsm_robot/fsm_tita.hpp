@@ -8,6 +8,7 @@
 
 #include "fsm.hpp"
 #include "rl_sdk.hpp"
+#include <cmath>
 
 namespace tita_fsm
 {
@@ -15,238 +16,142 @@ namespace tita_fsm
 class RLFSMStatePassive : public RLFSMState
 {
 public:
-    RLFSMStatePassive(RL *rl) : RLFSMState(*rl, "RLFSMStatePassive") {}
-
+    RLFSMStatePassive(RL* rl) : RLFSMState(*rl, "RLFSMStatePassive") {}
     void Enter() override
     {
-        std::cout << LOGGER::NOTE << "Entered passive mode. Press '0' (Keyboard) or 'A' (Gamepad) to switch to RLFSMStateGetUp." << std::endl;
+        rl.rl_init_done = false;
+        std::cout << LOGGER::NOTE << "TITA ready: 0 / 1 (Stand / RL) releases directly into RL; R resets." << std::endl;
     }
-
     void Run() override
     {
         for (int i = 0; i < rl.params.Get<int>("num_of_dofs"); ++i)
         {
-            // fsm_command->motor_command.q[i] = fsm_state->motor_state.q[i];
+            fsm_command->motor_command.q[i] = fsm_state->motor_state.q[i];
             fsm_command->motor_command.dq[i] = 0;
             fsm_command->motor_command.kp[i] = 0;
             fsm_command->motor_command.kd[i] = 1;
             fsm_command->motor_command.tau[i] = 0;
         }
     }
-
     void Exit() override {}
-
     std::string CheckChange() override
     {
-        if (rl.control.current_keyboard == Input::Keyboard::Num0 || rl.control.current_gamepad == Input::Gamepad::A)
-        {
-            return "RLFSMStateGetUp";
-        }
-        return state_name_;
-    }
-};
-
-class RLFSMStateGetUp : public RLFSMState
-{
-public:
-    RLFSMStateGetUp(RL *rl) : RLFSMState(*rl, "RLFSMStateGetUp") {}
-
-    float percent_pre_getup = 0.0f;
-    float percent_getup = 0.0f;
-    std::vector<float> pre_running_pos = {
-        0.00, 1.36, -2.65,
-        0.00, 1.36, -2.65,
-        0.00, 0.00,
-    };
-    bool stand_from_passive = true;
-
-    void Enter() override
-    {
-        percent_pre_getup = 0.0f;
-        percent_getup = 0.0f;
-        if (rl.fsm.previous_state_->GetStateName() == "RLFSMStatePassive")
-        {
-            stand_from_passive = true;
-        }
-        else
-        {
-            stand_from_passive = false;
-        }
-        rl.now_state = *fsm_state;
-        rl.start_state = rl.now_state;
-    }
-
-    void Run() override
-    {
-        if(stand_from_passive)
-        {
-
-            if (Interpolate(percent_pre_getup, rl.now_state.motor_state.q, pre_running_pos, 1.0f, "Pre Getting up", true)) return;
-            if (Interpolate(percent_getup, pre_running_pos, rl.params.Get<std::vector<float>>("default_dof_pos"), 2.0f, "Getting up", true)) return;
-        }
-        else
-        {
-            if (Interpolate(percent_getup, rl.now_state.motor_state.q, rl.params.Get<std::vector<float>>("default_dof_pos"), 1.0f, "Getting up", true)) return;
-        }
-    }
-
-    void Exit() override {}
-
-    std::string CheckChange() override
-    {
-        if (rl.control.current_keyboard == Input::Keyboard::P || rl.control.current_gamepad == Input::Gamepad::LB_X)
-        {
-            return "RLFSMStatePassive";
-        }
-        if (percent_getup >= 1.0f)
-        {
-            if (rl.control.current_keyboard == Input::Keyboard::Num1 || rl.control.current_gamepad == Input::Gamepad::RB_DPadUp)
-            {
-                return "RLFSMStateRLLocomotion";
-            }
-            else if (rl.control.current_keyboard == Input::Keyboard::Num9 || rl.control.current_gamepad == Input::Gamepad::B)
-            {
-                return "RLFSMStateGetDown";
-            }
-        }
-        return state_name_;
-    }
-};
-
-class RLFSMStateGetDown : public RLFSMState
-{
-public:
-    RLFSMStateGetDown(RL *rl) : RLFSMState(*rl, "RLFSMStateGetDown") {}
-
-    float percent_getdown = 0.0f;
-
-    void Enter() override
-    {
-        percent_getdown = 0.0f;
-        rl.now_state = *fsm_state;
-    }
-
-    void Run() override
-    {
-        Interpolate(percent_getdown, rl.now_state.motor_state.q, rl.start_state.motor_state.q, 2.0f, "Getting down", true);
-    }
-
-    void Exit() override {}
-
-    std::string CheckChange() override
-    {
-        if (rl.control.current_keyboard == Input::Keyboard::P || rl.control.current_gamepad == Input::Gamepad::LB_X || percent_getdown >= 1.0f)
-        {
-            return "RLFSMStatePassive";
-        }
-        else if (rl.control.current_keyboard == Input::Keyboard::Num0 || rl.control.current_gamepad == Input::Gamepad::A)
-        {
-            return "RLFSMStateGetUp";
-        }
+        if (rl.control.current_keyboard == Input::Keyboard::Num0 ||
+            rl.control.current_keyboard == Input::Keyboard::Num1 ||
+            rl.control.current_gamepad == Input::Gamepad::A ||
+            rl.control.current_gamepad == Input::Gamepad::RB_DPadUp)
+            return "RLFSMStateRLLocomotion";
         return state_name_;
     }
 };
 
 class RLFSMStateRLLocomotion : public RLFSMState
 {
+    bool loaded_ = false;
+    unsigned ticks_ = 0;
 public:
-    RLFSMStateRLLocomotion(RL *rl) : RLFSMState(*rl, "RLFSMStateRLLocomotion") {}
-
-    float percent_transition = 0.0f;
-
+    RLFSMStateRLLocomotion(RL* rl) : RLFSMState(*rl, "RLFSMStateRLLocomotion") {}
     void Enter() override
     {
-        percent_transition = 0.0f;
+        loaded_ = false;
+        ticks_ = 0;
+        rl.rl_init_done = false;
         rl.episode_length_buf = 0;
-
-        // read params from yaml
-        rl.config_name = "robot_lab";
-        std::string robot_config_path = rl.robot_name + "/" + rl.config_name;
+        rl.config_name = "mjlab";
         try
         {
-            rl.InitRL(robot_config_path);
-            rl.now_state = *fsm_state;
+            rl.InitRL(rl.robot_name + "/" + rl.config_name);
+            if (rl.model->get_model_type() != "onnx")
+                throw std::runtime_error("TITA MJLab requires the two-input ONNX export");
+            if (rl.params.Get<int>("decimation") < 1)
+                throw std::runtime_error("TITA decimation must be positive");
+            loaded_ = true;
         }
         catch (const std::exception& e)
         {
-            std::cout << LOGGER::ERROR << "InitRL() failed: " << e.what() << std::endl;
-            rl.rl_init_done = false;
+            std::cout << LOGGER::ERROR << "TITA policy load failed: " << e.what() << std::endl;
             rl.fsm.RequestStateChange("RLFSMStatePassive");
         }
     }
-
     void Run() override
     {
-        // position transition from last default_dof_pos to current default_dof_pos
-        // if (Interpolate(percent_transition, rl.now_state.motor_state.q, rl.params.Get<std::vector<float>>("default_dof_pos"), 0.5f, "Policy transition", true)) return;
-
-        if (!rl.rl_init_done) rl.rl_init_done = true;
-
-        std::cout << "\r\033[K" << std::flush << LOGGER::INFO << "RL Controller [" << rl.config_name << "] x:" << rl.control.x << " y:" << rl.control.y << " yaw:" << rl.control.yaw << std::flush;
-        RLControl();
+        if (!loaded_ || (rl.rl_init_done && !rl.simulation_running)) return;
+        try
+        {
+            if (ticks_++ % rl.params.Get<int>("decimation") == 0)
+            {
+                std::lock_guard<std::mutex> lock(rl.model_mutex);
+                rl.obs.ang_vel = fsm_state->imu.gyroscope;
+                rl.obs.base_quat = fsm_state->imu.quaternion;
+                rl.obs.dof_pos = fsm_state->motor_state.q;
+                rl.obs.dof_vel = fsm_state->motor_state.dq;
+                rl.obs.commands = {rl.control.x, 0.0f, rl.control.yaw};
+                const auto current = rl.ComputeObservation();
+                if (current.size() != 33)
+                    throw std::runtime_error("TITA observation must contain 33 values");
+                if (rl.episode_length_buf == 0) rl.history_obs_buf.reset({0}, current);
+                else rl.history_obs_buf.insert(current);
+                rl.history_obs = rl.history_obs_buf.get_obs_vec(rl.params.Get<std::vector<int>>("observations_history"));
+                if (rl.history_obs.size() != 330)
+                    throw std::runtime_error("TITA history must contain 10 time-ordered frames");
+                const auto actions = rl.model->forward({current, rl.history_obs});
+                if (actions.size() != 8 || !std::all_of(actions.begin(), actions.end(), [](float x) { return std::isfinite(x); }))
+                    throw std::runtime_error("TITA policy returned invalid actions");
+                // Preserve raw actions in history; only final targets are clipped.
+                rl.obs.actions = actions;
+                rl.ComputeOutput(actions, rl.output_dof_pos, rl.output_dof_vel, rl.output_dof_tau);
+                ++rl.episode_length_buf;
+            }
+            for (int i = 0; i < rl.params.Get<int>("num_of_dofs"); ++i)
+            {
+                fsm_command->motor_command.q[i] = rl.output_dof_pos[i];
+                fsm_command->motor_command.dq[i] = rl.output_dof_vel[i];
+                fsm_command->motor_command.kp[i] = rl.params.Get<std::vector<float>>("rl_kp")[i];
+                fsm_command->motor_command.kd[i] = rl.params.Get<std::vector<float>>("rl_kd")[i];
+                fsm_command->motor_command.tau[i] = 0;
+            }
+            rl.rl_init_done = true;
+        }
+        catch (const std::exception& e)
+        {
+            loaded_ = false;
+            rl.rl_init_done = false;
+            std::cout << LOGGER::ERROR << "TITA inference stopped: " << e.what() << std::endl;
+            rl.fsm.RequestStateChange("RLFSMStatePassive");
+        }
     }
-
-    void Exit() override
-    {
-        rl.rl_init_done = false;
-    }
-
+    void Exit() override { rl.rl_init_done = false; }
     std::string CheckChange() override
     {
-        if (rl.control.current_keyboard == Input::Keyboard::P || rl.control.current_gamepad == Input::Gamepad::LB_X)
-        {
+        if (!loaded_ || rl.control.current_keyboard == Input::Keyboard::P ||
+            rl.control.current_keyboard == Input::Keyboard::Num9 ||
+            rl.control.current_gamepad == Input::Gamepad::LB_X ||
+            rl.control.current_gamepad == Input::Gamepad::B)
             return "RLFSMStatePassive";
-        }
-        else if (rl.control.current_keyboard == Input::Keyboard::Num9 || rl.control.current_gamepad == Input::Gamepad::B)
-        {
-            return "RLFSMStateGetDown";
-        }
-        else if (rl.control.current_keyboard == Input::Keyboard::Num0 || rl.control.current_gamepad == Input::Gamepad::A)
-        {
-            return "RLFSMStateGetUp";
-        }
-        else if (rl.control.current_keyboard == Input::Keyboard::Num1 || rl.control.current_gamepad == Input::Gamepad::RB_DPadUp)
-        {
-            return "RLFSMStateRLLocomotion";
-        }
         return state_name_;
     }
 };
-
 } // namespace tita_fsm
 
 class TITAFSMFactory : public FSMFactory
 {
+    std::string initial_state_;
 public:
     TITAFSMFactory(const std::string& initial) : initial_state_(initial) {}
-    std::shared_ptr<FSMState> CreateState(void *context, const std::string &state_name) override
+    std::shared_ptr<FSMState> CreateState(void* context, const std::string& name) override
     {
-        RL *rl = static_cast<RL *>(context);
-        if (state_name == "RLFSMStatePassive")
-            return std::make_shared<tita_fsm::RLFSMStatePassive>(rl);
-        else if (state_name == "RLFSMStateGetUp")
-            return std::make_shared<tita_fsm::RLFSMStateGetUp>(rl);
-        else if (state_name == "RLFSMStateGetDown")
-            return std::make_shared<tita_fsm::RLFSMStateGetDown>(rl);
-        else if (state_name == "RLFSMStateRLLocomotion")
-            return std::make_shared<tita_fsm::RLFSMStateRLLocomotion>(rl);
+        auto* rl = static_cast<RL*>(context);
+        if (name == "RLFSMStatePassive") return std::make_shared<tita_fsm::RLFSMStatePassive>(rl);
+        if (name == "RLFSMStateRLLocomotion") return std::make_shared<tita_fsm::RLFSMStateRLLocomotion>(rl);
         return nullptr;
     }
     std::string GetType() const override { return "tita"; }
     std::vector<std::string> GetSupportedStates() const override
     {
-        return {
-            "RLFSMStatePassive",
-            "RLFSMStateGetUp",
-            "RLFSMStateGetDown",
-            "RLFSMStateRLLocomotion"
-        };
+        return {"RLFSMStatePassive", "RLFSMStateRLLocomotion"};
     }
     std::string GetInitialState() const override { return initial_state_; }
-private:
-    std::string initial_state_;
 };
 
 REGISTER_FSM_FACTORY(TITAFSMFactory, "RLFSMStatePassive")
-
-#endif // TITA_FSM_HPP
+#endif

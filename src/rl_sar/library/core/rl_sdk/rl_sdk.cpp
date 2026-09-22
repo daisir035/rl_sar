@@ -4,6 +4,64 @@
  */
 
 #include "rl_sdk.hpp"
+#include <openssl/evp.h>
+#include <iomanip>
+#include <sstream>
+
+static std::string FileSha256(const std::filesystem::path& path)
+{
+    std::ifstream file(path, std::ios::binary);
+    if (!file) throw std::runtime_error("Missing policy metadata/model: " + path.string());
+    std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> context(EVP_MD_CTX_new(), EVP_MD_CTX_free);
+    if (!context || EVP_DigestInit_ex(context.get(), EVP_sha256(), nullptr) != 1)
+        throw std::runtime_error("Cannot initialize SHA256");
+    char block[65536];
+    while (file.read(block, sizeof(block)) || file.gcount())
+        if (EVP_DigestUpdate(context.get(), block, file.gcount()) != 1) throw std::runtime_error("SHA256 failed");
+    if (!file.eof()) throw std::runtime_error("Cannot read " + path.string());
+    unsigned char digest[EVP_MAX_MD_SIZE];
+    unsigned int size = 0;
+    if (EVP_DigestFinal_ex(context.get(), digest, &size) != 1) throw std::runtime_error("SHA256 failed");
+    std::ostringstream result;
+    for (unsigned int i = 0; i < size; ++i) result << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(digest[i]);
+    return result.str();
+}
+
+static bool ValidateBasicWalkProvenance(const std::filesystem::path& path)
+{
+    const auto digest = FileSha256(path);
+    const std::string remote_sha = "87bdbb1186caf5ae34772cbd4fb7331820cc45099582cd3a6d3dacfbe6ffd80c";
+    const std::string annotated_sha = "a947e35cb356df85e589e7570d7b146b51eefae31926e0982f107a51ea74d47b";
+    const auto directory = path.parent_path();
+    if (digest == remote_sha || digest == annotated_sha)
+    {
+        const auto source = YAML::LoadFile((directory / "source.json").string());
+        if (source["source_sha256"].as<std::string>("") != remote_sha ||
+            source["local_sha256"].as<std::string>("") != digest ||
+            source["deployment_profile"].as<std::string>("") != "remote_v2_basic_walk_v1")
+            throw std::invalid_argument("Reference policy provenance does not match pinned hashes");
+        return true;
+    }
+    const auto canonical = FileSha256(std::filesystem::path(POLICY_DIR) / "0315/basic_walk/v2_basic_walk.json");
+    const auto deployment = YAML::LoadFile((directory / "deployment.json").string());
+    const auto validation = YAML::LoadFile((directory / "validation.json").string());
+    for (const auto& document : {deployment, validation})
+    {
+        if (document["deployment_profile"].as<std::string>("") != "remote_v2_basic_walk_v1" ||
+            document["canonical_profile_sha256"].as<std::string>("") != canonical ||
+            document["onnx"]["sha256"].as<std::string>("") != digest ||
+            (document["error"] && !document["error"].IsNull()) ||
+            (document["onnx"]["error"] && !document["onnx"]["error"].IsNull()))
+            throw std::invalid_argument("Policy manifest profile, canonical configuration, hash, or error mismatch");
+    }
+    if (deployment["schema_version"].as<int>(0) != 2 || deployment["policy_hz"].as<double>(0) != 50.0 ||
+        deployment["policy_dir"].as<std::string>("") != "0315/basic_walk" ||
+        deployment["model_name"].as<std::string>("") != path.filename().string() ||
+        validation["contract_io"].as<std::string>("") != "passed" ||
+        validation["onnx"]["status"].as<std::string>("") != "passed")
+        throw std::invalid_argument("Policy deployment contract has not passed validation");
+    return false;
+}
 
 void RL::StateController(const RobotState<float>* state, RobotCommand<float>* command)
 {
@@ -64,13 +122,18 @@ void RL::StateController(const RobotState<float>* state, RobotCommand<float>* co
 std::vector<float> RL::ComputeObservation()
 {
     std::vector<std::vector<float>> obs_list;
+    const bool clip_before_scale = this->params.Get<bool>("clip_before_scale", false);
+    const float clip = this->params.Get<float>("clip_obs");
+    auto scale_obs = [&](const std::vector<float>& value, const auto& scale) {
+        return (clip_before_scale ? clamp(value, -clip, clip) : value) * scale;
+    };
 
     for (const std::string &observation : this->params.Get<std::vector<std::string>>("observations"))
     {
         // ============= Base Observations =============
         if (observation == "lin_vel")
         {
-            obs_list.push_back(this->obs.lin_vel * this->params.Get<float>("lin_vel_scale"));
+            obs_list.push_back(scale_obs(this->obs.lin_vel, this->params.Get<float>("lin_vel_scale")));
         }
         else if (observation == "ang_vel")
         {
@@ -78,20 +141,20 @@ std::vector<float> RL::ComputeObservation()
             // In ROS2 Gazebo, mujoco and real robot, the coordinate system for angular velocity is in the body coordinate system.
             if (this->ang_vel_axis == "body")
             {
-                obs_list.push_back(this->obs.ang_vel * this->params.Get<float>("ang_vel_scale"));
+                obs_list.push_back(scale_obs(this->obs.ang_vel, this->params.Get<float>("ang_vel_scale")));
             }
             else if (this->ang_vel_axis == "world")
             {
-                obs_list.push_back(QuatRotateInverse(this->obs.base_quat, this->obs.ang_vel) * this->params.Get<float>("ang_vel_scale"));
+                obs_list.push_back(scale_obs(QuatRotateInverse(this->obs.base_quat, this->obs.ang_vel), this->params.Get<float>("ang_vel_scale")));
             }
         }
         else if (observation == "gravity_vec")
         {
-            obs_list.push_back(QuatRotateInverse(this->obs.base_quat, this->obs.gravity_vec));
+            obs_list.push_back(scale_obs(QuatRotateInverse(this->obs.base_quat, this->obs.gravity_vec), 1.0f));
         }
         else if (observation == "commands")
         {
-            obs_list.push_back(this->obs.commands * this->params.Get<std::vector<float>>("commands_scale"));
+            obs_list.push_back(scale_obs(this->obs.commands, this->params.Get<std::vector<float>>("commands_scale")));
         }
         else if (observation == "dof_pos")
         {
@@ -100,15 +163,32 @@ std::vector<float> RL::ComputeObservation()
             {
                 dof_pos_rel[i] = 0.0f;
             }
-            obs_list.push_back(dof_pos_rel * this->params.Get<float>("dof_pos_scale"));
+            obs_list.push_back(scale_obs(dof_pos_rel, this->params.Get<float>("dof_pos_scale")));
+        }
+        else if (observation == "leg_pos")
+        {
+            auto relative = this->obs.dof_pos - this->params.Get<std::vector<float>>("default_dof_pos");
+            relative.resize(12);
+            obs_list.push_back(scale_obs(relative, this->params.Get<float>("dof_pos_scale")));
+        }
+        else if (observation == "phase_sincos")
+        {
+            const double phase = 2.0 * std::acos(-1.0) * phase_previous;
+            obs_list.push_back({static_cast<float>(std::sin(phase)), static_cast<float>(std::cos(phase))});
         }
         else if (observation == "dof_vel")
         {
-            obs_list.push_back(this->obs.dof_vel * this->params.Get<float>("dof_vel_scale"));
+            obs_list.push_back(scale_obs(this->obs.dof_vel, this->params.Get<float>("dof_vel_scale")));
+        }
+        else if (observation == "dof_pos_abs")
+        {
+            auto positions = this->obs.dof_pos;
+            for (int i : params.Get<std::vector<int>>("wheel_indices")) positions[i] = 0;
+            obs_list.push_back(scale_obs(positions, params.Get<float>("dof_pos_scale")));
         }
         else if (observation == "actions")
         {
-            obs_list.push_back(this->obs.actions);
+            obs_list.push_back(scale_obs(this->obs.actions, 1.0f));
         }
         // ============= Other Observations =============
         else if (observation == "whole_body_tracking/motion_command")
@@ -178,6 +258,14 @@ std::vector<float> RL::ComputeObservation()
     {
         obs.insert(obs.end(), obs_vec.begin(), obs_vec.end());
     }
+    if (clip_before_scale) return obs;
+    if (params.Get<std::string>("deployment_profile") == "remote_v2_dreamwaq_v1")
+    {
+        const auto order = params.Get<std::vector<int>>("policy_joint_order");
+        const auto grouped = obs;
+        for (int offset : {9, 25, 41, 57})
+            for (int i = 0; i < 16; ++i) obs.at(offset + i) = grouped.at(offset + order.at(i));
+    }
     std::vector<float> clamped_obs = clamp(obs, -this->params.Get<float>("clip_obs"), this->params.Get<float>("clip_obs"));
     return clamped_obs;
 }
@@ -188,7 +276,7 @@ void RL::InitObservations()
     this->obs.ang_vel = {0.0f, 0.0f, 0.0f};
     this->obs.gravity_vec = {0.0f, 0.0f, -1.0f};
     this->obs.commands = this->params.Get<std::vector<float>>("default_commands");
-    this->obs.base_quat = {0.0f, 0.0f, 0.0f, 1.0f};
+    this->obs.base_quat = {1.0f, 0.0f, 0.0f, 0.0f};
     this->obs.dof_pos = this->params.Get<std::vector<float>>("default_dof_pos");
     this->obs.dof_vel.clear();
     this->obs.dof_vel.resize(this->params.Get<int>("num_of_dofs"), 0.0f);
@@ -226,7 +314,81 @@ void RL::InitRL(std::string robot_config_path)
 {
     std::lock_guard<std::mutex> lock(this->model_mutex);
 
+    const bool dreamwaq = robot_config_path == "0315/dreamwaq";
+    if (!dreamwaq && robot_config_path != "0315/basic_walk")
+        throw std::invalid_argument("Only 0315/basic_walk and 0315/dreamwaq are supported");
+    config_name = dreamwaq ? "dreamwaq" : "basic_walk";
+    this->rl_init_done = false;
+    this->model.reset();
+
+    params.config_node = YAML::Node();
+    this->ReadYaml("0315", "base.yaml");
     this->ReadYaml(robot_config_path, "config.yaml");
+    if (dreamwaq)
+        InitDreamWaQConfig();
+    else
+    {
+    if (params.Get<std::string>("deployment_profile") != "remote_v2_basic_walk_v1" ||
+        params.Get<int>("num_of_dofs") != 16 || params.Get<int>("num_observations") != 55)
+        throw std::invalid_argument("Invalid basic_walk configuration");
+    for (const auto* key : {"default_dof_pos", "action_scale", "rl_kp", "rl_kd", "torque_limits", "fixed_kp", "fixed_kd", "lie_down_pos"})
+    {
+        const auto values = params.Get<std::vector<float>>(key);
+        if (values.size() != 16 || !std::all_of(values.begin(), values.end(), [](float x) { return std::isfinite(x); }))
+            throw std::invalid_argument(std::string("Invalid basic_walk vector: ") + key);
+    }
+    if (params.Get<std::vector<std::string>>("observations") !=
+            std::vector<std::string>{"ang_vel", "gravity_vec", "commands", "phase_sincos", "leg_pos", "dof_vel", "actions"} ||
+        params.Get<std::vector<int>>("observations_history") != std::vector<int>{9, 8, 7, 6, 5, 4, 3, 2, 1, 0} ||
+        params.Get<std::string>("observations_history_priority") != "time" ||
+        params.Get<std::vector<int>>("wheel_indices") != std::vector<int>{12, 13, 14, 15} ||
+        std::abs(params.Get<double>("dt") * params.Get<int>("decimation") - .02) > 1e-9 ||
+        params.Get<double>("cycle_time") <= 0)
+        throw std::invalid_argument("Invalid V2 observation history, wheels, or policy timing");
+    for (const auto* key : {"default_commands", "commands_scale", "command_lower", "command_upper"})
+    {
+        const auto values = params.Get<std::vector<float>>(key);
+        if (values.size() != 3 || !std::all_of(values.begin(), values.end(), [](float x) { return std::isfinite(x); }))
+            throw std::invalid_argument(std::string("Invalid command vector: ") + key);
+    }
+    const auto filename = params.Get<std::string>("model_name");
+    if (filename.empty() || std::filesystem::path(filename).filename() != filename)
+        throw std::invalid_argument("Model name must be a filename in 0315/basic_walk");
+    const auto canonical = YAML::LoadFile(std::string(POLICY_DIR) + "/0315/basic_walk/v2_basic_walk.json");
+    const auto selected = canonical["model"];
+    for (const auto& keys : {std::pair{"default_dof_pos", "defaultDofPos"}, {"action_scale", "actionScale"},
+                            {"rl_kp", "rlKp"}, {"rl_kd", "rlKd"}})
+        if (params.Get<std::vector<float>>(keys.first) != selected[keys.second].as<std::vector<float>>())
+            throw std::invalid_argument(std::string("Configuration differs from V2 canonical profile: ") + keys.first);
+    if (!std::isfinite(params.Get<float>("pose_duration")) || params.Get<float>("pose_duration") <= 0 ||
+        !std::isfinite(params.Get<float>("passive_kd")) || params.Get<float>("passive_kd") < 0)
+        throw std::invalid_argument("Invalid V2 pose timing or damping");
+    for (const auto* key : {"fixed_kp", "fixed_kd"})
+        for (float gain : params.Get<std::vector<float>>(key))
+            if (gain < 0) throw std::invalid_argument("Negative pose gain");
+    for (const auto& keys : {std::pair{"ang_vel_scale", "angularVelScale"}, {"dof_pos_scale", "dofPos"},
+                            {"dof_vel_scale", "dofVel"}, {"cycle_time", "cycleTime"},
+                            {"command_dead_threshold", "commandDeadThreshold"}, {"clip_obs", "observationMax"}})
+        if (params.Get<double>(keys.first) != selected[keys.second].as<double>())
+            throw std::invalid_argument(std::string("Configuration differs from V2 canonical profile: ") + keys.first);
+    if (params.Get<std::vector<float>>("commands_scale") != std::vector<float>{1, 1, 1} ||
+        params.Get<std::vector<float>>("default_commands") != std::vector<float>{0, 0, 0} ||
+        params.Get<std::vector<float>>("command_lower") != std::vector<float>{-1.3f, -.8f, -.8f} ||
+        params.Get<std::vector<float>>("command_upper") != std::vector<float>{1.3f, .8f, .8f} ||
+        params.Get<std::vector<int>>("joint_mapping") != std::vector<int>{0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 3, 7, 11, 15} ||
+        params.Get<bool>("clip_before_scale", false) || params.Has("target_lower") || params.Has("target_upper") ||
+        params.Get<double>("dt") != .005 || params.Get<int>("decimation") != 4)
+        throw std::invalid_argument("Unsupported V2 command, mapping, clipping, or timing override");
+    }
+    episode_length_buf = 0;
+    phase_running = false;
+    phase_stop_time = 0;
+    phase_previous = 0;
+    processed_commands.assign(3, 0);
+    std::vector<float> stale;
+    while (output_dof_pos_queue.try_pop(stale)) {}
+    while (output_dof_vel_queue.try_pop(stale)) {}
+    while (output_dof_tau_queue.try_pop(stale)) {}
 
     // init joint num first
     this->InitJointNum(this->params.Get<int>("num_of_dofs"));
@@ -246,6 +408,8 @@ void RL::InitRL(std::string robot_config_path)
 
     // init model
     std::string model_path = std::string(POLICY_DIR) + "/" + robot_config_path + "/" + this->params.Get<std::string>("model_name");
+    if (dreamwaq) ValidateDreamWaQModel(model_path);
+    else ValidateBasicWalkModel(model_path);
     this->model = InferenceRuntime::ModelFactory::load_model(model_path);
     if (!this->model)
     {
@@ -253,20 +417,242 @@ void RL::InitRL(std::string robot_config_path)
     }
 }
 
+void RL::InitDreamWaQConfig()
+{
+    const auto path = std::filesystem::path(POLICY_DIR) / "0315/dreamwaq/remote_robot_cfg.yaml";
+    if (FileSha256(path) != "4e53173a9c6892216949fb1f5aaadaf371da078b268ff01b884f9d424db0bf8d")
+        throw std::invalid_argument("DreamWaQ remote V2 configuration checksum mismatch");
+    if (params.Get<std::string>("deployment_profile") != "remote_v2_dreamwaq_v1")
+        throw std::invalid_argument("Invalid DreamWaQ profile");
+    const auto filename = params.Get<std::string>("model_name");
+    if (filename.empty() || std::filesystem::path(filename).filename() != filename)
+        throw std::invalid_argument("DreamWaQ model name must be a filename");
+    const auto remote = YAML::LoadFile(path.string());
+    YAML::Node selected;
+    for (const YAML::Node& entry : remote["softwareCfg"]["locomotionCfg"]["models"])
+        if (entry["subModeId"].as<int>() == 82) selected = entry;
+    if (!selected || selected["name"].as<std::string>() != "policy_0913-dwq-795.onnx")
+        throw std::invalid_argument("Remote DreamWaQ model configuration missing");
+    auto p = params.config_node;
+    const auto order = selected["dofIndexMap"].as<std::vector<int>>();
+    p["policy_joint_order"] = order;
+    // Keep simulator/FSM joints grouped; permute only at the policy boundary.
+    p["stand_dof_pos"] = p["default_dof_pos"].as<std::vector<float>>();
+    for (const auto& keys : {std::pair{"default_dof_pos", "defaultDofPos"}, {"rl_kp", "rlKp"},
+                            {"rl_kd", "rlKd"}, {"action_scale", "actionScale"}})
+    {
+        const auto values = selected[keys.second].as<std::vector<float>>();
+        std::vector<float> grouped(16);
+        for (int i = 0; i < 16; ++i) grouped.at(order.at(i)) = values.at(i);
+        p[keys.first] = grouped;
+    }
+    p["num_observations"] = 73;
+    p["observations"] = std::vector<std::string>{"ang_vel", "gravity_vec", "commands", "dof_pos", "dof_vel", "dof_pos_abs", "actions"};
+    p["observations_history"] = std::vector<int>{4, 3, 2, 1, 0};
+    p["observations_history_priority"] = "time";
+    p["default_commands"] = std::vector<float>{0, 0, 0};
+    p["commands_scale"] = std::vector<float>{2, 2, .25f};
+    p["command_lower"] = std::vector<float>{-1.5f, -.6f, -1.5f};
+    p["command_upper"] = std::vector<float>{1.5f, .6f, 1.5f};
+    p["ang_vel_scale"] = selected["angularVelScale"].as<float>();
+    p["dof_pos_scale"] = selected["dofPos"].as<float>();
+    p["dof_vel_scale"] = selected["dofVel"].as<float>();
+    p["clip_obs"] = selected["observationMax"].as<float>();
+    p["command_dead_threshold"] = selected["commandDeadThreshold"].as<float>(0);
+}
+
+std::vector<float> RL::ForwardDreamWaQ()
+{
+    std::lock_guard<std::mutex> lock(model_mutex);
+    if (!model) throw std::runtime_error("DreamWaQ model is not loaded");
+    const auto current = ComputeObservation();
+    if (current.size() != 73 || !std::all_of(current.begin(), current.end(), [](float x) { return std::isfinite(x); }))
+        throw std::runtime_error("Invalid DreamWaQ observation");
+    auto history_frame = current;
+    std::fill(history_frame.begin() + 6, history_frame.begin() + 9, 0.0f);
+    history_obs_buf.insert(history_frame);
+    history_obs = history_obs_buf.get_obs_vec(params.Get<std::vector<int>>("observations_history"));
+    const auto actions = model->forward({current, history_obs});
+    if (actions.size() != 16 || !std::all_of(actions.begin(), actions.end(), [](float x) { return std::isfinite(x); }))
+        throw std::runtime_error("Invalid DreamWaQ inference output");
+    const auto order = params.Get<std::vector<int>>("policy_joint_order");
+    std::vector<float> grouped(16);
+    for (int i = 0; i < 16; ++i) grouped.at(order.at(i)) = actions[i];
+    ++episode_length_buf;
+    return grouped;
+}
+
+void RL::ValidateDreamWaQModel(const std::string& model_path)
+{
+    if (std::filesystem::path(model_path).extension() != ".onnx" ||
+        FileSha256(model_path) != "32cddd79d607eba353b9e0b44f8417787aea011551a2d585a0f5643d9e78902e")
+        throw std::invalid_argument("Expected the verified remote policy_0913-dwq-795.onnx");
+#ifdef USE_ONNX
+    Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "dreamwaq_validation");
+    Ort::SessionOptions options;
+    options.SetIntraOpNumThreads(1);
+    Ort::Session session(env, model_path.c_str(), options);
+    Ort::AllocatorWithDefaultOptions allocator;
+    if (session.GetInputCount() != 2 || session.GetOutputCount() != 1)
+        throw std::invalid_argument("DreamWaQ requires two inputs and one output");
+    for (size_t i = 0; i < 2; ++i)
+    {
+        const auto type = session.GetInputTypeInfo(i);
+        const auto info = type.GetTensorTypeAndShapeInfo();
+        if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+            info.GetShape() != std::vector<int64_t>{-1, i == 0 ? 73 : 365} ||
+            std::string(session.GetInputNameAllocated(i, allocator).get()) != (i == 0 ? "obs" : "obs_history"))
+            throw std::invalid_argument("Invalid DreamWaQ observation inputs");
+    }
+    const auto output = session.GetOutputTypeInfo(0);
+    if (output.GetTensorTypeAndShapeInfo().GetShape() != std::vector<int64_t>{-1, 16} ||
+        output.GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+        std::string(session.GetOutputNameAllocated(0, allocator).get()) != "actions")
+        throw std::invalid_argument("Invalid DreamWaQ actions output");
+#endif
+}
+
+void RL::UpdateBasicWalkCommands(const std::vector<float>& velocity_commands)
+{
+    const auto lower = params.Get<std::vector<float>>("command_lower");
+    const auto upper = params.Get<std::vector<float>>("command_upper");
+    const float rate_step[] = {0.06f, 0.06f, 0.08f};
+    for (size_t i = 0; i < 3; ++i)
+    {
+        if (!std::isfinite(velocity_commands.at(i))) throw std::invalid_argument("Nonfinite command");
+        const float target = std::clamp(velocity_commands[i], lower.at(i), upper.at(i));
+        processed_commands[i] = std::abs(target - processed_commands[i]) < 0.01
+            ? target : std::clamp(target, processed_commands[i] - rate_step[i], processed_commands[i] + rate_step[i]);
+    }
+    obs.commands = processed_commands;
+}
+
+void RL::UpdateBasicWalkPhase(double t)
+{
+    if (!std::isfinite(t) || t < 0) throw std::invalid_argument("Invalid phase elapsed time");
+    const bool stop = std::abs(obs.commands.at(0)) < 1.5f &&
+        std::abs(obs.commands.at(1)) < 0.04f && std::abs(obs.commands.at(2)) < 0.04f;
+    const double p = std::fmod((t - phase_stop_time) / params.Get<double>("cycle_time"), 1.0);
+    if ((!phase_running && stop) || (phase_running && stop && phase_previous < 0.5f && p > 0.5))
+    {
+        phase_running = false;
+        phase_previous = 0;
+        phase_stop_time = t;
+        obs.commands[1] = obs.commands[2] = 0;
+    }
+    else
+    {
+        phase_running = true;
+        phase_previous = static_cast<float>(p);
+    }
+}
+
+std::vector<float> RL::ForwardBasicWalk(double elapsed_seconds)
+{
+    std::lock_guard<std::mutex> lock(model_mutex);
+    if (!model) throw std::runtime_error("basic_walk model is not loaded");
+    UpdateBasicWalkPhase(elapsed_seconds);
+    const auto current = ComputeObservation();
+    if (current.size() != 55 || !std::all_of(current.begin(), current.end(), [](float x) { return std::isfinite(x); }))
+        throw std::runtime_error("Invalid basic_walk observation");
+    history_obs_buf.insert(current);
+    history_obs = history_obs_buf.get_obs_vec(params.Get<std::vector<int>>("observations_history"));
+    auto actions = model->forward({history_obs});
+    if (actions.size() != 16 || !std::all_of(actions.begin(), actions.end(), [](float x) { return std::isfinite(x); }))
+        throw std::runtime_error("Invalid basic_walk inference output");
+    if (std::abs(obs.commands[0]) < params.Get<float>("command_dead_threshold"))
+        std::fill(actions.begin() + 12, actions.end(), 0.0f);
+    ++episode_length_buf;
+    return actions;
+}
+
+void RL::ValidateBasicWalkModel(const std::string& model_path)
+{
+    if (std::filesystem::path(model_path).extension() != ".onnx")
+        throw std::invalid_argument("basic_walk requires an ONNX model");
+    const bool reference = ValidateBasicWalkProvenance(model_path);
+#ifdef USE_ONNX
+    Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "basic_walk_validation");
+    Ort::SessionOptions options;
+    options.SetIntraOpNumThreads(1);
+    Ort::Session session(env, model_path.c_str(), options);
+    Ort::AllocatorWithDefaultOptions allocator;
+    if (session.GetInputCount() != 1 || session.GetOutputCount() != 1)
+        throw std::invalid_argument("basic_walk requires exactly one input and one output");
+    auto input = session.GetInputTypeInfo(0);
+    auto output = session.GetOutputTypeInfo(0);
+    if (input.GetTensorTypeAndShapeInfo().GetShape() != std::vector<int64_t>{1, 10, 55} ||
+        output.GetTensorTypeAndShapeInfo().GetShape() != std::vector<int64_t>{1, 16} ||
+        input.GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+        output.GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+        std::string(session.GetInputNameAllocated(0, allocator).get()) != "input" ||
+        std::string(session.GetOutputNameAllocated(0, allocator).get()) != "output")
+        throw std::invalid_argument("Expected float32 input[1,10,55] -> output[1,16]");
+    auto profile = session.GetModelMetadata().LookupCustomMetadataMapAllocated("deployment_profile", allocator);
+    if (!reference && (!profile || std::string(profile.get()) != "remote_v2_basic_walk_v1"))
+        throw std::invalid_argument("Missing or incompatible deployment_profile metadata");
+    std::vector<float> zeros(550, 0);
+    const int64_t shape[] = {1, 10, 55};
+    auto memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    auto tensor = Ort::Value::CreateTensor<float>(memory, zeros.data(), zeros.size(), shape, 3);
+    const char* input_names[] = {"input"};
+    const char* output_names[] = {"output"};
+    auto result = session.Run(Ort::RunOptions{nullptr}, input_names, &tensor, 1, output_names, 1);
+    const auto* values = result[0].GetTensorData<float>();
+    if (!std::all_of(values, values + 16, [](float x) { return std::isfinite(x); }))
+        throw std::invalid_argument("Nonfinite basic_walk inference output");
+#else
+    throw std::runtime_error("basic_walk requires local ONNX Runtime support");
+#endif
+}
+
 void RL::ComputeOutput(const std::vector<float> &actions, std::vector<float> &output_dof_pos, std::vector<float> &output_dof_vel, std::vector<float> &output_dof_tau)
 {
-    std::vector<float> actions_scaled = actions * this->params.Get<std::vector<float>>("action_scale");
+    if (actions.size() != static_cast<size_t>(this->params.Get<int>("num_of_dofs")) ||
+        !std::all_of(actions.begin(), actions.end(), [](float x) { return std::isfinite(x); }))
+        throw std::invalid_argument("Invalid policy actions");
+    const bool remote_v2 = params.Get<std::string>("deployment_profile") == "remote_v2_basic_walk_v1" ||
+        params.Get<std::string>("deployment_profile") == "remote_v2_dreamwaq_v1";
+    const auto clipped_actions = remote_v2
+        ? clamp(actions, -100.0f, 100.0f) : actions;
+    std::vector<float> actions_scaled = clipped_actions * this->params.Get<std::vector<float>>("action_scale");
     std::vector<float> pos_actions_scaled = actions_scaled;
     std::vector<float> vel_actions_scaled(actions.size(), 0.0f);
     for (int i : this->params.Get<std::vector<int>>("wheel_indices"))
     {
         pos_actions_scaled[i] = 0.0f;
         vel_actions_scaled[i] = actions_scaled[i];
+        if (remote_v2)
+            vel_actions_scaled[i] = std::clamp(vel_actions_scaled[i], -100.0f, 100.0f);
     }
-    std::vector<float> all_actions_scaled = pos_actions_scaled + vel_actions_scaled;
     output_dof_pos = pos_actions_scaled + this->params.Get<std::vector<float>>("default_dof_pos");
     output_dof_vel = vel_actions_scaled;
-    output_dof_tau = this->params.Get<std::vector<float>>("rl_kp") * (all_actions_scaled + this->params.Get<std::vector<float>>("default_dof_pos") - this->obs.dof_pos) - this->params.Get<std::vector<float>>("rl_kd") * this->obs.dof_vel;
+    // V2 sends targets and gains, with zero feedforward; the simulator applies PD once.
+    if (remote_v2)
+    {
+        output_dof_tau.assign(actions.size(), 0.0f);
+        return;
+    }
+    output_dof_tau = this->params.Get<std::vector<float>>("rl_kp") * (output_dof_pos - this->obs.dof_pos)
+        + this->params.Get<std::vector<float>>("rl_kd") * (output_dof_vel - this->obs.dof_vel);
+    if (this->params.Has("target_lower") || this->params.Has("target_upper"))
+    {
+        const auto lower = this->params.Get<std::vector<float>>("target_lower");
+        const auto upper = this->params.Get<std::vector<float>>("target_upper");
+        const auto wheels = this->params.Get<std::vector<int>>("wheel_indices");
+        if (lower.size() != actions.size() || upper.size() != actions.size())
+            throw std::invalid_argument("Final target bounds must match action count");
+        for (size_t i = 0; i < actions.size(); ++i)
+        {
+            if (!std::isfinite(lower[i]) || !std::isfinite(upper[i]) || lower[i] > upper[i])
+                throw std::invalid_argument("Invalid final target bounds");
+            auto& target = std::find(wheels.begin(), wheels.end(), i) != wheels.end()
+                ? output_dof_vel[i] : output_dof_pos[i];
+            target = std::clamp(target, lower[i], upper[i]);
+        }
+        output_dof_tau = this->params.Get<std::vector<float>>("rl_kp") * (output_dof_pos - this->obs.dof_pos)
+            + this->params.Get<std::vector<float>>("rl_kd") * (output_dof_vel - this->obs.dof_vel);
+    }
     output_dof_tau = clamp(output_dof_tau, -this->params.Get<std::vector<float>>("torque_limits"), this->params.Get<std::vector<float>>("torque_limits"));
 }
 
@@ -344,14 +730,15 @@ static int kbhit()
     // Initialize terminal to non-canonical mode on first call
     if (!initialized)
     {
-        tcgetattr(STDIN_FILENO, &original_term);
+        // GUI launchers supply a pipe, where terminal VMIN cannot prevent blocking.
+        if (tcgetattr(STDIN_FILENO, &original_term) != 0) return -1;
 
         termios new_term = original_term;
         new_term.c_lflag &= ~(ICANON | ECHO);  // Disable canonical mode and echo
         new_term.c_cc[VMIN] = 0;   // Non-blocking read
         new_term.c_cc[VTIME] = 0;  // No timeout
 
-        tcsetattr(STDIN_FILENO, TCSANOW, &new_term);
+        if (tcsetattr(STDIN_FILENO, TCSANOW, &new_term) != 0) return -1;
 
         // Register cleanup function to restore terminal on exit
         static bool cleanup_registered = false;
@@ -476,9 +863,9 @@ void RL::ReadYaml(const std::string& file_path, const std::string& file_name)
     }
     catch (YAML::BadFile &e)
     {
-        std::cout << LOGGER::ERROR << "The file '" << config_path << "' does not exist" << std::endl;
-        return;
+        throw std::runtime_error("Missing configuration: " + config_path);
     }
+    if (!config.IsMap()) throw std::runtime_error("Missing configuration key: " + file_path);
 
     for (auto it = config.begin(); it != config.end(); ++it)
     {

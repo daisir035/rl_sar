@@ -188,29 +188,34 @@ std::vector<float> ONNXModel::forward(const std::vector<std::vector<float>>& inp
         // Create memory info
         Ort::MemoryInfo memory_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
 
-        // Get input (use first input only)
-        const auto& input = inputs[0];
-        auto input_shape = session_->GetInputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
-
-        // Create input tensor
-        auto input_tensor = Ort::Value::CreateTensor<float>(
-            memory_info,
-            const_cast<float*>(input.data()),
-            input.size(),
-            input_shape.data(),
-            input_shape.size()
-        );
-
-        // Prepare input/output names
-        const char* input_names[] = {input_node_names_[0].c_str()};
+        if (inputs.size() != input_shapes_.size())
+            throw std::invalid_argument("ONNX input count does not match model");
+        std::vector<Ort::Value> tensors;
+        std::vector<const char*> input_names;
+        for (size_t i = 0; i < inputs.size(); ++i)
+        {
+            const auto& shape = input_shapes_[i];
+            size_t size = 1;
+            for (const auto dim : shape)
+            {
+                if (dim <= 0 || static_cast<uint64_t>(dim) > inputs[i].size() / size)
+                    throw std::invalid_argument("ONNX input shape mismatch: " + input_node_names_[i]);
+                size *= static_cast<size_t>(dim);
+            }
+            if (size != inputs[i].size())
+                throw std::invalid_argument("ONNX input shape mismatch: " + input_node_names_[i]);
+            tensors.push_back(Ort::Value::CreateTensor<float>(memory_info,
+                const_cast<float*>(inputs[i].data()), inputs[i].size(), shape.data(), shape.size()));
+            input_names.push_back(input_node_names_[i].c_str());
+        }
         const char* output_names[] = {output_node_names_[0].c_str()};
 
         // Execute inference
         auto outputs = session_->Run(
             Ort::RunOptions{nullptr},
-            input_names,
-            &input_tensor,
-            1,
+            input_names.data(),
+            tensors.data(),
+            tensors.size(),
             output_names,
             1
         );

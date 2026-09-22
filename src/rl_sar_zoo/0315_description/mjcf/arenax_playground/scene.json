@@ -1,0 +1,192 @@
+{
+  "name": "playground",
+  "base_scene": "/home/dell/Github/rl_sar/src/rl_sar_zoo/0315_description/mjcf/scene.xml",
+  "terrain": {
+    "kind": "flat",
+    "rows": 256,
+    "cols": 448,
+    "length": 28.3,
+    "width": 17.0,
+    "height": 0.05,
+    "seed": 0,
+    "noise_scale": 0.18,
+    "noise_smoothness": 8,
+    "stair_count": 8,
+    "obstacle_count": 18,
+    "obstacle_size": 0.35,
+    "obstacle_height": 0.35,
+    "metadata": {}
+  },
+  "elements": [
+    {
+      "kind": "platform",
+      "x": -10.5,
+      "y": 5.0,
+      "z": 0.0,
+      "yaw": 0.0,
+      "params": {
+        "length": 2.4,
+        "width": 3.0,
+        "height": 0.8
+      },
+      "name": "high_platform"
+    },
+    {
+      "kind": "stairs",
+      "x": -6.0,
+      "y": 5.0,
+      "z": 0.0,
+      "yaw": 0.0,
+      "params": {
+        "length": 3.2,
+        "width": 2.4,
+        "height": 0.8,
+        "steps": 8
+      },
+      "name": "stairs"
+    },
+    {
+      "kind": "hollow_stairs",
+      "x": 0.0,
+      "y": 5.0,
+      "z": 0.0,
+      "yaw": 0.0,
+      "params": {
+        "length": 3.2,
+        "width": 2.4,
+        "height": 0.8,
+        "steps": 8,
+        "thickness": 0.05
+      },
+      "name": "hollow_stairs"
+    },
+    {
+      "kind": "ramp",
+      "x": 6.5,
+      "y": 5.0,
+      "z": 0.0,
+      "yaw": 0.0,
+      "params": {
+        "length": 3.2,
+        "width": 2.4,
+        "height": 0.8,
+        "thickness": 0.16
+      },
+      "name": "ramp"
+    },
+    {
+      "kind": "stepping_stones",
+      "x": -9.5,
+      "y": -5.0,
+      "z": 0.0,
+      "yaw": 0.0,
+      "params": {
+        "rows": 4,
+        "cols": 6,
+        "spacing_x": 0.45,
+        "spacing_y": 0.6,
+        "size": 0.2,
+        "height": 0.3
+      },
+      "name": "stepping_stones"
+    },
+    {
+      "kind": "trench",
+      "x": 0.8,
+      "y": -5.0,
+      "z": 0.0,
+      "yaw": 0.0,
+      "params": {
+        "length": 2.4,
+        "width": 2.4,
+        "gap": 0.3,
+        "height": 0.3,
+        "top_width": 0.3,
+        "bottom_width": 1.05
+      },
+      "name": "trench"
+    },
+    {
+      "kind": "triangle",
+      "x": -2.5,
+      "y": -5.0,
+      "z": 0.0,
+      "yaw": 0.0,
+      "params": {
+        "count": 4,
+        "length": 0.9,
+        "width": 1.0,
+        "height": 0.85,
+        "angle": 30.0,
+        "gap": 0.28,
+        "stagger": 0.8,
+        "pair_yaw": 90.0,
+        "group_spacing": 2.1,
+        "pair_spacing": 1.18
+      },
+      "name": "triangle_obstacle"
+    },
+    {
+      "kind": "tire_ring",
+      "x": 4.5,
+      "y": -5.0,
+      "z": 0.0,
+      "yaw": 0.0,
+      "params": {
+        "count": 3,
+        "spacing": 0.85,
+        "major_radius": 0.27,
+        "minor_radius": 0.1,
+        "upright": false
+      },
+      "name": "tire_rings"
+    },
+    {
+      "kind": "slalom_poles",
+      "x": 10.0,
+      "y": 2.0,
+      "z": 0.0,
+      "yaw": 0.0,
+      "params": {
+        "count": 6,
+        "spacing": 0.8,
+        "radius": 0.07,
+        "height": 1.2,
+        "zigzag": 0.32
+      },
+      "name": "slalom_poles"
+    },
+    {
+      "kind": "sandpit",
+      "x": 9.5,
+      "y": -5.0,
+      "z": 0.0,
+      "yaw": 0.0,
+      "params": {
+        "length": 2.4,
+        "width": 2.0,
+        "depth": 0.06,
+        "surface_height": 0.06,
+        "roughness": 0.018,
+        "surface_grid": 13,
+        "potholes": 7,
+        "gravel_count": 18,
+        "gravel_size": 0.035
+      },
+      "name": "sandpit"
+    },
+    {
+      "kind": "high_wall",
+      "x": 12.0,
+      "y": 0.0,
+      "z": 0.0,
+      "yaw": 0.0,
+      "params": {
+        "length": 2.4,
+        "thickness": 0.22,
+        "height": 0.3
+      },
+      "name": "high_wall"
+    }
+  ]
+}

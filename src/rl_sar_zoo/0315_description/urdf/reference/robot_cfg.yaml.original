@@ -1,0 +1,1288 @@
+# robot_cfg.yaml 机器人配置文件
+# 通用RL推理框架配置格式
+
+# 机器人配置
+robotCfg:
+  name: topsun_v250                          # 机器人名称
+  motorCount: &motorCount 16                  # 电机数量[DoF]
+  type: Wheeled Quadruped                     # 机器人描述类型
+  version: v1.0.0                             # 发行版本(命名规则: vX.X.X)
+  description: "Small Elegant Wheeled Quadruped Robot designed for RL locomotion"
+  manufacturer: "HZJ Robotics Limited Co., Ltd." # 制造商
+  serialNumber: SN00001                 # 串号
+  firmwareVersion: FW20250917           # 固件版本(命名规则: FWYYYYMMDD)
+
+  # 卡尔曼滤波器噪声参数（由 LinearKalmanFilter::LoadFromYamlNode 读取）
+  kalmanFilter:
+    imuProcessNoisePosition: 0.01
+    imuProcessNoiseVelocity: 0.02
+    footProcessNoisePosition: 0.002
+    footSensorNoisePosition: 0.005
+    footSensorNoiseVelocity: 0.05
+    footHeightSensorNoise: 0.01
+    contactForceThreshold: 40.0
+    footHeightThreshold: 0.01
+    momentumObserverBeta: 60
+    momentumObserverGama: 0.9
+    wheelRadius: 0.0875
+    wheelProcessNoisePosition: 0.01
+    wheelProcessNoiseVelocity: 0.01
+    wheelSensorNoiseVelocity: 0.05
+
+build:
+  buildRos: ON      # ON | OFF
+
+
+failure_mode:
+  robot_cmd_temp_timeout_ms: 1050
+
+
+# 硬件配置
+hardwareCfg:
+  controller:
+    devPort: "/dev/ttyUSB0"           # 遥控器串口设备路径
+    sbusTopic: "/topsun_v250_remote_control"  # SBUS 话题名称
+    joystickDevice: "/dev/input/js0"  # 无 js* 时自动回退 evdev event*
+    # PC 插 Xbox → UDP → 板子 RobotCmdBridger（与 MCU/Segar 无关）
+    # enable=true 时除 Segar 外再向 remote_ip:remote_port 发 UdpRobotControlPacket
+    # 注意：手柄必须插在跑 start_xbox 的电脑上；板子无 js 时由本机 evdev 读入手柄，再 UDP 下发
+    udpCmd:
+      enable: true # false
+      remote_ip: "192.168.66.220"   # 板子 IP（按实际修改）
+      remote_port: 60100
+      local_port: 60101
+  motorCmdLimit: # 电机指令限幅，按照电机索引顺序排列
+    # V2 URDF
+    pos: [ [ -0.61056, 0.34889 ], [ -2.2, 2.05 ], [ -2.7475, 1.4741 ],
+           [ -0.34889, 0.61056 ], [ -2.2, 2.05 ], [ -2.7475, 1.4741 ],
+           [ -0.61056, 0.34889 ], [ -2.05, 2.2 ], [ -1.4741, 2.7475 ],
+           [ -0.34889, 0.61056 ], [ -2.05, 2.2 ], [ -1.4741, 2.7475 ],
+           [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ] ]
+    # V3 URDF
+#    pos: [ [ -0.43611, 0.34889 ], [ -2.79111, 1.57 ], [ -2.7475, 1.4741 ],
+#           [ -0.34889, 0.43611 ], [ -2.79111, 1.57 ], [ -2.7475, 1.4741 ],
+#           [ -0.43611, 0.34889 ], [ -1.57, 2.79111 ], [ -1.4741, 2.7475 ],
+#           [ -0.34889, 0.43611 ], [ -1.57, 2.79111 ], [ -1.4741, 2.7475 ],
+#           [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ] ]
+    vel: [ [ -20.6, 20.6 ], [ -20.6, 20.6 ], [ -20.6, 20.6 ],
+           [ -20.6, 20.6 ], [ -20.6, 20.6 ], [ -20.6, 20.6 ],
+           [ -20.6, 20.6 ], [ -20.6, 20.6 ], [ -20.6, 20.6 ],
+           [ -20.6, 20.6 ], [ -20.6, 20.6 ], [ -20.6, 20.6 ],
+           [ -34.0, 34.0 ], [ -34.0, 34.0 ], [ -34.0, 34.0 ], [ -34.0, 34.0 ] ]
+    kp: [ [ 0, 500.0 ], [ 0, 500.0 ], [ 0, 500.0 ],
+          [ 0, 500.0 ], [ 0, 500.0 ], [ 0, 500.0 ],
+          [ 0, 500.0 ], [ 0, 500.0 ], [ 0, 500.0 ],
+          [ 0, 500.0 ], [ 0, 500.0 ], [ 0, 500.0 ],
+          [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ] ]
+    kd: [ [ 0, 5.0 ], [ 0, 5.0 ], [ 0, 5.0 ],
+          [ 0, 5.0 ], [ 0, 5.0 ], [ 0, 5.0 ],
+          [ 0, 5.0 ], [ 0, 5.0 ], [ 0, 5.0 ],
+          [ 0, 5.0 ], [ 0, 5.0 ], [ 0, 5.0 ],
+          [ 0, 5.0 ], [ 0, 5.0 ], [ 0, 5.0 ], [ 0, 5.0 ] ]
+    ffTorque: [ [ -45.0, 45.0 ], [ -45.0, 45.0 ], [ -45.0, 45.0 ],
+                [ -45.0, 45.0 ], [ -45.0, 45.0 ], [ -45.0, 45.0 ],
+                [ -45.0, 45.0 ], [ -45.0, 45.0 ], [ -45.0, 45.0 ],
+                [ -45.0, 45.0 ], [ -45.0, 45.0 ], [ -45.0, 45.0 ],
+                [ -24.0, 24.0 ], [ -24.0, 24.0 ], [ -24.0, 24.0 ], [ -24.0, 24.0 ] ]
+
+
+# 软件配置
+softwareCfg:
+  useSimulation: false # 是否启用仿真(部署时此参数无效)
+
+  ddsCfg:
+    - topic: imu
+      domain: 1
+      subscriberSamples: 5
+      durability: false
+      saveHistory: false
+
+    - topic: motor_cmd
+      domain: 1
+      publisherSamples: 10
+      durability: false
+      saveHistory: false
+      reliability: true
+
+    - topic: motor_state
+      domain: 1
+      subscriberSamples: 5
+      durability: false
+      saveHistory: false
+
+    - topic: cmd
+      domain: 1
+      subscriberSamples: 5
+      durability: false
+      saveHistory: false
+
+    - topic: state_response
+      domain: 1
+      publisherSamples: 10
+      durability: false
+      saveHistory: false
+
+  poseControlCfg:
+    # 阻尼模式(急停)
+    pureDamper:
+      Kp: 0
+      Kd: 2
+
+    # 趴下模式
+    lieDown:
+      totalIterations: 2  # unit seconds
+      Kp: 100
+      Kd: 1.5
+      targetPose: [ 0, 1.55, -2.65, 0, 1.55, -2.65, 0, -1.55, 2.65, 0, -1.55, 2.65, 0, 0, 0, 0 ]
+
+    # 站立模式
+    stand:
+      totalIterations: 2  # unit seconds
+      Kp: 100
+      Kd: 1.5
+      targetPose: [ 0, 0.79, -1.43, 0, 0.79, -1.43, 0, -0.79, 1.43, 0, -0.79, 1.43, 0, 0, 0, 0 ] #正常站立
+      enableMpcForceControl: false              # 是否启用 MPC 前馈力矩
+      enableMpcForceAndPositionControl: true    # 力位混合控制（kp 由该标志与 stand.Kp 共同决定）
+      enablePoseTransform: false                # 是否启用姿态变换序列（实验特性）
+      mpcQ: [ 45, 45, 30, 30, 30, 50, 0.5, 0.5, 1.0, 0.5, 0.5, 0.1 ]   # MPC 权重 [rpy(3),pos(3),omega(3),vel(3)]
+      mpcAlpha: 7.0e-6                          # MPC 力正则化系数
+    # 阶段三夹持姿态模式
+    stand_tmp:
+      totalIterations: 2  # unit seconds
+      Kp: 100
+      Kd: 1.5
+      targetPose: [ 0, 0.79, -1.43, 0, 0.79, -1.43, 0, -0.79, 1.43, 0, -0.79, 1.43, 0, 0, 0, 0 ]
+      enableWbcControl: true  # 是否启用 WBC 力矩控制
+      wbcControllerType: "hierarchical_wbc"  # WBC 控制器类型
+      pinocchioUrdf: "pcb_v2_pinocchio.urdf"
+
+    IKinematic:
+      mount_s02_climb_rail_align:
+        pinocchioUrdf: "pcb_v2_pinocchio.urdf"
+        totalIterations: 1.0  # unit seconds
+        Kp: 200
+        Kd: 2.0
+        carHomeIsEnable: true
+        targetPose: [ 0.0, 0.61, -0.785, 0.0, 0.61, -0.785, 0.0, 0.698, 0.884, 0.0, 0.698, 0.884, 0, 0, 0, 0 ] #阶段3夹持姿态
+        slotOffsetYFl: 0.015   # FL (leg 0)：正值=脚再多朝 body+Y 走 5mm
+        slotOffsetYFr: 0.015  # FR (leg 1)：负值=脚再多朝 body-Y 走 10mm
+
+    # 上下车位控配置
+    JointPositionCtrl:
+      pinocchioUrdf: "pcb_v2.urdf"
+      dynamicKp: [ 150,  150,  150,  150,  150,  150,  150,  150,  150,  150,  150,  150,  0, 0, 0, 0 ] # 动力学解算的Kp
+      dynamicKd: [ 2.0,  2.0,  2.0,  2.0,  2.0,  2.0,  2.0,  2.0,  2.0,  2.0,  2.0,  2.0,  0, 0, 0, 0 ] # 动力学解算的Kd
+      Kp: [ 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 0, 0, 0, 0 ]
+      Kd: [ 1.0,  1.0,  1.0,  1.0,  1.0,  1.0,  1.0,  1.0,  1.0,  1.0,  1.0,  1.0,  0, 0, 0, 0 ]
+      mpcQ: [ 40, 45, 0, 30, 30, 40, 0.5, 1.0, 0.0, 0.5, 0.5, 0.1 ]   # MPC 权重 [rpy(3),pos(3),omega(3),vel(3)]
+      mpcAlpha: 7.0e-6                                              # MPC 力正则化系数
+      sub_modes:
+        mount_s03_front_leg_forward:
+          file: "traj_up_s3.csv"
+          speed_scale: 1.0
+          wheel_velocity: [ 1.4, 1.4, 0.5, 0.5 ]
+          wheel_dock_timeout_s: 10.0
+          interp_duration_s: 4.5        # 轨迹已截断为末帧目标，插值行程为整个S3行程，时长与原轨迹一致（500帧@200Hz）
+
+        mount_s04_rear_leg_lift:
+          file: "traj_up_s4_dyn.csv"
+          speed_scale: 1.0
+          usePinocchio: true
+          contacts: [ "FL_foot_link", "FL_calf_link", "FR_foot_link", "FR_calf_link" ]
+          wheel_velocity: [ 0.0, 0.0, 0.0, 0.0 ]
+          wheel_kd: [ 2.0, 2.0, 1.5, 1.5 ]
+
+        mount_s05_body_forward_rear_leg_clamp:
+          file: "traj_up_s5_dyn.csv"
+          speed_scale: 1.0
+          usePinocchio: true
+          contacts: [ "FL_foot_link", "FR_foot_link", "RL_foot_link", "RR_foot_link" ]
+          wheel_velocity: [ -0.5, -0.5, 1.0, 1.0 ]
+          wheel_kd: [ 2.0, 2.0, 1.5, 1.5 ]
+          wheel_dock_timeout_s: 10.0
+
+        mount_s06_front_wheel_dock:
+          file: "traj_up_s6_dyn.csv"
+          speed_scale: 1.0
+          usePinocchio: true
+          contacts: [ "FL_foot_link", "FR_foot_link", "RL_foot_link", "RR_foot_link" ]
+          wheel_velocity: [ 2.0, 2.0, -1.0, -1.0 ]
+          wheel_kd: [1.5, 1.5, 1.5, 1.5]
+
+        mount_s07_charging_docked:
+          file: "traj_up_s7.csv"
+          speed_scale: 1.0
+
+        dismount_s01_stand_up_front_wheel_release:
+          file: "traj_down_s1.csv"
+          speed_scale: 1.0
+
+        dismount_s02_front_relocate:
+          file: "traj_down_s2_dyn.csv"
+          speed_scale: 1.0
+          usePinocchio: true
+          contacts: [ "FL_foot_link", "FR_foot_link", "RL_foot_link", "RR_foot_link" ]
+          wheel_velocity: [ -2.3, -2.3, 0.0, 0.0 ]
+          wheel_kd: [1.5, 1.5, 2.0, 2.0]
+          wheel_dock_timeout_s: 5.0
+
+        dismount_s03_rear_leg_to_ground:
+          segments:
+            - file: "traj_down_s3_1_dyn.csv"
+              speed_scale: 3.0
+              usePinocchio: true
+              contacts: [ "FL_foot_link", "FR_foot_link", "RL_foot_link", "RR_foot_link" ]
+              wheel_velocity: [1.0, 1.0, -0.55, -1.0]
+              wheel_kd: [ 2.0, 2.0, 2.0, 2.0 ]
+
+            - file: "traj_down_s3_2_dyn.csv"
+              speed_scale: 0.5
+              usePinocchio: true
+              contacts: [ "FL_foot_link", "FL_calf_link", "FR_foot_link", "FR_calf_link" ]
+              wheel_velocity: [ 0.0, 0.0, -0.0, -0.0 ]
+              wheel_kd: [ 2.0, 2.0, 1.0, 1.0 ]
+
+        dismount_s04_front_wheel_return:
+          file: "traj_down_s4.csv"
+          speed_scale: 1.0
+          wheel_velocity: [-1.0, -1.0, -1.5, -1.5]
+          wheel_kd: [ 1.5, 1.5, 1.5, 1.5 ]
+
+
+  # ============ 运控配置 - 通用RL推理框架 ============
+  locomotionCfg:
+    # 推理引擎类型: onnx, tensorrt (当前仅支持 onnx)
+    inferFramework: "onnx"
+
+    #    wheelActuator: [12, 13, 14, 15] # 轮子电机编号
+
+    # ============ 多模型配置 ============
+    # 每个模型可独立配置:
+    # - 观测向量大小和历史帧数
+    # - 观测组件类型
+    # - 动作缩放系数
+    # - PD增益参数
+    # - 速度限制
+    # 需注意，所有数组型配置参数的长度均为16，顺序必须一致，按照训练时的模型输出顺序进行配置，包括dofIndexMap、defaultDofPos、rlKp、rlKd和actionScale，例如：
+    # defaultDofPos顺序为：[flHipDefaultPos, flThighDefaultPos, flCalfDefaultPos, frHipDefaultPos, frThighDefaultPos, frCalfDefaultPos,
+    #                      rlHipDefaultPos, rlThighDefaultPos, rlCalfDefaultPos, rrHipDefaultPos, rrThighDefaultPos, rrCalfDefaultPos,
+    #                      flWheelDefaultPos, frWheelDefaultPos, rlWheelDefaultPos, rrWheelDefaultPos]
+    # dofIndexMap/rlKp/rlKd/actionScale的顺序必须与defaultDofPos一致
+    models:
+
+      # ============ 模型1: 基础版通用行走模型 ============
+      - name: "policy_20260602_basic_move.onnx"
+        modelName: "basic_move"
+        description: "Common walking policy for follow-up task primarily for V2"
+        version: "v1.0.0"
+        commandDeadThreshold: 0.02   # 速度指令死区：|vx|小于此值时强制轮子action归零
+
+        # 电机索引映射（模型输出 -> 实际电机）
+        dofIndexMap: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 ]
+
+        # 对应 subMode的枚举和ID (robot_mode_enum.h 中定义)
+        subMode: "ONNX_MODE0"
+        subModeId: 0x51
+
+        # 默认关节角度
+        defaultDofPos: [ -0.0, 0.79,  -1.43,
+                         0.0,  0.79,  -1.43,
+                         -0.0, -0.79, 1.43,
+                         0.0,  -0.79, 1.43,
+                         0.0,  0.0,   0.0,  0.0]
+
+        # 每个关节独立的Kp Kd系数
+        rlKp: [ 30.0, 30.0, 30.0,
+                30.0, 30.0, 30.0,
+                30.0, 30.0, 30.0,
+                30.0, 30.0, 30.0,
+                0.0, 0.0, 0.0, 0.0 ]
+        rlKd: [ 2.5, 2.5, 2.5,
+                2.5, 2.5, 2.5,
+                2.5, 2.5, 2.5,
+                2.5, 2.5, 2.5,
+                0.6, 0.6, 0.6, 0.6 ]
+
+        # 步态参数
+        cycleTime: 0.55
+        usePhase: true
+
+        # 速度限制
+        maxLinearVelX: 1.3
+        minLinearVelX: -1.3
+        maxLinearVelY: 0.8
+        minLinearVelY: -0.8
+        maxAngularVelZ: 0.8
+        minAngularVelZ: -0.8
+
+        # 观测配置
+        observationHistorySize: 10
+        singleObservationSize: 55
+        observationComponents: [ "base_ang_vel", "projected_gravity", "command", "phase_sin", "phase_cos", "joint_pos", "joint_vel", "prev_action" ]
+        observationComponentSizes: [ 3, 3, 3, 1, 1, 12, *motorCount, *motorCount ]
+        observationMin: -360.0
+        observationMax: 360.0
+
+        # ============ 观测归一化缩放系数 ============
+        linearVelScale: 1.0         # 线速度缩放
+        angularVelScale: 0.25       # 基座角速度缩放
+        dofPos: 1.0                 # 关节位置缩放
+        dofVel: 0.05                # 关节速度缩放
+
+        # 动作缩放系数
+        actionScale: [ 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 5, 5, 5, 5 ]
+      # - name: "policy_20260803_isaacgym_stairs_move.onnx"
+      #   modelName: "flat_high_speed_run"
+      #   description: "High speed running policy"
+      #   version: "v1.0.0"
+
+      #   # 电机索引映射（模型输出 -> 实际电机）
+      #   dofIndexMap: [ 0, 1, 2, 12, 3, 4, 5, 13, 6,7, 8, 14, 9, 10, 11, 15 ]
+
+      #   # 对应 subMode的枚举和ID (robot_mode_enum.h 中定义)
+      #   subMode: "ONNX_MODE0"
+      #   subModeId: 0x51
+
+      #   # 默认关节角度
+      #   defaultDofPos: [ 0.0, 0.707, -1.414, 0.0,
+      #                    0.0, 0.707, -1.414, 0.0,
+      #                    0.0, -0.707, 1.414, 0.0,
+      #                    0.0, -0.707, 1.414, 0.0 ]
+
+      #   rlKp: [ 45.0, 45.0, 45.0, 0.0,
+      #           45.0, 45.0, 45.0, 0.0,
+      #           45.0, 45.0, 45.0, 0.0,
+      #           45.0, 45.0, 45.0, 0.0]
+      #   rlKd: [ 1.2, 1.2, 1.2, 0.6,
+      #           1.2, 1.2, 1.2, 0.6,
+      #           1.2, 1.2, 1.2, 0.6,
+      #           1.2, 1.2, 1.2, 0.6]
+
+      #   # 步态参数
+      #   cycleTime: 0.5
+      #   usePhase: true
+
+      #   # 速度限制
+      #   maxLinearVelX: 2.5
+      #   minLinearVelX: -2.5
+      #   maxLinearVelY: 1.0
+      #   minLinearVelY: -1.0
+      #   maxAngularVelZ: 1.5
+      #   minAngularVelZ: -1.5
+
+      #   # ======== 观测归一化缩放系数 ============
+      #   linearVelScale: 2.0         # 线速度缩放
+      #   angularVelScale: 0.25       # 基座角速度缩放
+      #   dofPos: 1.0                 # 关节位置缩放
+      #   dofVel: 0.05                # 关节速度缩放
+      #   angularVelCmdScale: 1.0     # 角速度命令缩放
+
+      #   # 观测配置 - 与高速模型相同
+      #   observationHistorySize: 10
+      #   singleObservationSize: 59
+      #   observationComponents: [ "phase_sin", "phase_cos", "command","base_ang_vel", "base_euler", "joint_pos", "joint_vel", "prev_action" ]
+      #   observationComponentSizes: [ 1, 1, 3, 3, 3, *motorCount, *motorCount, *motorCount ]
+      #   observationMin: -100.0
+      #   observationMax: 100.0
+
+      #   # 动作缩放系数
+      #   actionScale: [  0.25, 0.25, 0.25, 10.0, 
+      #                   0.25, 0.25, 0.25, 10.0, 
+      #                   0.25, 0.25, 0.25, 10.0,
+      #                   0.25, 0.25, 0.25, 10.0 ]
+
+      #        # 动作后处理配置
+      #        actionProcessing:
+      #          postProcessors:
+      #            - type: "scale"
+      #            - type: "clip"
+      #              min: -10.0
+      #              max: 10.0
+
+      # ============ 模型2: 性能提升版通用行走模型 ============
+
+      # ============ 模型2备选: DreamWaQ topsun_v2 (policy_0820-dwq-350)，占用 ONNX_MODE1 / 0x52 ============
+      # 启用方法：注释掉上方 stairs 模型2，取消本段注释（同 subMode 0x52 只能启用一个）
+      # Obs(73): ang_vel + gravity + command + dof_err(16) + dof_vel(16) + dof_pos_abs(16) + actions(16)
+      # ONNX 双输入: obs[1,73] + obs_history[1,365]; history 帧 command 清零
+      - name: "policy_0913-dwq-795.onnx"
+        modelName: "quietpaw_locomotion"
+        description: "DreamWaQ topsun_v2 locomotion (ONNX_MODE1 / 0x52)"
+        version: "v1.0.0"
+      
+        dofIndexMap: [ 0, 1, 2, 12, 3, 4, 5, 13, 6, 7, 8, 14, 9, 10, 11, 15 ]
+      
+        subMode: "ONNX_MODE1"
+        subModeId: 0x52
+      
+        defaultDofPos: [ 0.0, 0.81, -1.53, 0.0,
+                         0.0, 0.81, -1.53, 0.0,
+                         0.0, -0.81, 1.53, 0.0,
+                         0.0, -0.81, 1.53, 0.0 ]
+      
+        rlKp: [ 40.0, 40.0, 40.0, 0.0,
+                40.0, 40.0, 40.0, 0.0,
+                40.0, 40.0, 40.0, 0.0,
+                40.0, 40.0, 40.0, 0.0 ]
+        rlKd: [ 1.0, 1.0, 1.0, 0.5,
+                1.0, 1.0, 1.0, 0.5,
+                1.0, 1.0, 1.0, 0.5,
+                1.0, 1.0, 1.0, 0.5 ]
+      
+        cycleTime: 0.5
+        usePhase: false
+      
+        maxLinearVelX: 1.5
+        minLinearVelX: -1.5
+        maxLinearVelY: 0.6
+        minLinearVelY: -0.6
+        maxAngularVelZ: 1.5
+        minAngularVelZ: -1.5
+      
+        observationHistorySize: 5
+        singleObservationSize: 73
+        observationComponents: [ "base_ang_vel", "projected_gravity", "command", "joint_pos", "joint_vel", "joint_pos_abs", "prev_action" ]
+        observationComponentSizes: [ 3, 3, 3, *motorCount, *motorCount, *motorCount, *motorCount ]
+        observationMin: -100.0
+        observationMax: 100.0
+        useWheelDofPos: false
+      
+        dwaqDualInput: true
+        historyZeroCommands: true
+        conditionOnEpsilon: false
+      
+        linearVelScale: 2.0
+        angularVelScale: 0.25
+        angularVelCmdScale: 0.25
+        dofPos: 1.0
+        dofVel: 0.05
+      
+        actionScale: [ 0.25, 0.25, 0.25, 10.0,
+                       0.25, 0.25, 0.25, 10.0,
+                       0.25, 0.25, 0.25, 10.0,
+                       0.25, 0.25, 0.25, 10.0 ]
+
+      # - name: "浙大policy_819_v13_8k.onnx"
+      #   modelName: "lateral_locomotion1"
+      #   description: "Lateral locomotion policy for high platform traversal"
+      #   version: "v1.0.0"
+
+      #   # 电机索引映射（模型输出 -> 实际电机）
+      #   dofIndexMap: [ 0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11, 12, 13, 14, 15 ]
+
+      #   # 对应 subMode 的枚举和 ID
+      #   subMode: "ONNX_MODE1"
+      #   subModeId: 0x52
+
+      #   # 默认关节角度
+      #   defaultDofPos: [ 0.0, 0.0, 0.0, 0.0,
+      #                    0.610812, 0.610812, 0.698123, 0.698123,
+      #                    -0.785317, -0.785317, 1.0472, 1.0472,
+      #                    0.0, 0.0, 0.0, 0.0 ]
+
+      #   rlKp: [ 35.0, 35.0, 35.0, 35.0,
+      #           35.0, 35.0, 35.0, 35.0,
+      #           35.0, 35.0, 35.0, 35.0,
+      #           0.0, 0.0, 0.0, 0.0 ]
+      #   rlKd: [ 0.8, 0.8, 0.8, 0.8,
+      #           0.8, 0.8, 0.8, 0.8,
+      #           0.8, 0.8, 0.8, 0.8,
+      #           0.6, 0.6, 0.6, 0.6 ]
+
+      #   cycleTime: 0.5
+      #   usePhase: false
+
+      #   maxLinearVelX: 0.0
+      #   minLinearVelX: -0.0
+      #   maxLinearVelY: 0.30
+      #   minLinearVelY: -0.30
+      #   maxAngularVelZ: 0.0
+      #   minAngularVelZ: -0.0
+
+      #   observationHistorySize: 1
+      #   singleObservationSize: 93
+      #   observationComponents: [ "motion_command", "motion_anchor_ori_b", "base_ang_vel", "joint_pos", "joint_vel", "prev_action", "command", "zeros" ]
+      #   observationComponentSizes: [ 32, 6, 3, 16, 16, 16, 3, 1 ]
+      #   observationMin: -360.0
+      #   observationMax: 360.0
+
+      #   linearVelScale: 1.0
+      #   angularVelScale: 1.0
+      #   angularVelCmdScale: 1.0
+      #   dofPos: 1.0
+      #   dofVel: 1.0
+
+      #   actionScale: [ 0.125, 0.125, 0.125, 0.125,
+      #                  0.25, 0.25, 0.25, 0.25,
+      #                  0.25, 0.25, 0.25, 0.25,
+      #                  5.0, 5.0, 5.0, 5.0 ]
+
+      #   # BeyondMimic / one-frame reference
+      #   motionFile: "first_frame_stand_yr.csv"
+      #   motionFps: 50.0
+      #   motionReferenceInPolicyOrder: true
+      #   holdMotionAtLastFrame: true
+      #   beyondmimicTransitionDurationSec: 0.0
+      #   beyondmimicPrePolicyHoldSteps: 0
+
+      # ============ 模型3: BeyondMimic上下车策略 ============
+      - name: "policy_20260826_mount_car_s1_7kg.onnx"
+        modelName: "beyondmimic_climb_up_s1"
+        description: "RL beyondMimic model for front legs ride on car S1 stage"
+        version: "v1.0.0"
+
+        dofIndexMap: [0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11, 12, 13, 14, 15]
+
+        # 对应 subMode ID
+        subMode: "MOUNT_S01_FRONT_LEG_CLIMB"
+        subModeId: 0x53
+
+        # 默认关节角度
+        defaultDofPos: [ 0.0064723, -0.00647026, 0.0064723, -0.00647026,
+                         0.733403,  0.733403,  -0.751423, -0.751423,
+                         -1.31306,  -1.31306,  1.30882, 1.30882,
+                         0.0, 0.0, 0.0, 0.0 ]
+
+        rlKp: [ 35.0, 35.0, 35.0, 35.0,
+                35.0, 35.0, 35.0, 35.0,
+                35.0, 35.0, 35.0, 35.0,
+                0.0, 0.0, 0.0, 0.0 ]
+        rlKd: [ 0.8, 0.8, 0.8, 0.8,
+                0.8, 0.8, 0.8, 0.8,
+                0.8, 0.8, 0.8, 0.8,
+                0.6, 0.6, 0.6, 0.6 ]
+
+        # 步态参数
+        cycleTime: 0.5
+        usePhase: false
+
+        # 速度限制
+        maxLinearVelX: 1.0
+        minLinearVelX: -1.0
+        maxLinearVelY: 0.0
+        minLinearVelY: -0.0
+        maxAngularVelZ: 0.8
+        minAngularVelZ: -0.8
+
+        # 观测配置
+        observationHistorySize: 1
+        singleObservationSize: 89
+        observationComponents: [ "whole_body_tracking/motion_command", "whole_body_tracking/motion_anchor_ori_b", "base_ang_vel", "joint_pos", "joint_vel", "prev_action" ]
+        observationComponentSizes: [ 32, 6, 3, 16, 16, 16 ]
+        observationMin: -360.0
+        observationMax: 360.0
+
+        # ============ 观测归一化缩放系数 ============
+        linearVelScale: 1.0         # 线速度缩放
+        angularVelScale: 1.0        # 基座角速度缩放
+        dofPos: 1.0                 # 关节位置缩放
+        dofVel: 1.0                 # 关节速度缩放
+        angularVelCmdScale: 1.0     # 角速度命令缩放
+
+        # 动作缩放系数
+        actionScale: [ 0.125, 0.125, 0.125, 0.125,
+                       0.25, 0.25, 0.25, 0.25,
+                       0.25, 0.25, 0.25, 0.25,
+                       5.0, 5.0, 5.0, 5.0 ]
+
+        # BeyondMimic专属配置
+        motionFile: "reference_traj_20260728_mount_car_s1_60hz.csv"
+        motionFps: 50.0
+        motionReferenceInPolicyOrder: true
+        holdMotionAtLastFrame: true
+        beyondmimicTransitionDurationSec: 0.3
+        beyondmimicPrePolicyHoldSteps: 4
+
+      # ============ 模型4: 高台横向移动策略 ============
+      - name: "policy_sidewalk_0815_amp_mode2.onnx"
+        modelName: "beyondmimic_climb_up_s2"
+        description: "RL model for align rail S2 stage"
+        version: "v1.0.0"
+
+        # 电机索引映射（模型输出 -> 实际电机）
+        dofIndexMap: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+
+        # 对应 subMode 的枚举和 ID
+        subMode: "MOUNT_S02_FRONT_LEG_RAIL_ALIGN"
+        subModeId: 0x54
+
+        # 默认关节角度
+        defaultDofPos: [ 0.0, 0.53, -0.78,
+                         0.0, 0.53, -0.78,
+                         0.0, 0.65, 1.04,
+                         0.0, 0.65, 1.04,
+                         0.0, 0.0, 0.0, 0.0 ]
+        rlKp: [ 35.0, 35.0, 35.0,
+                35.0, 35.0, 35.0,
+                35.0, 35.0, 35.0,
+                35.0, 35.0, 35.0,
+                0.0, 0.0, 0.0, 0.0 ]
+        rlKd: [ 0.8, 0.8, 0.8,
+                0.8, 0.8, 0.8,
+                0.8, 0.8, 0.8,
+                0.8, 0.8, 0.8,
+                0.6, 0.6, 0.6, 0.6 ]
+
+        cycleTime: 0.5
+        usePhase: false
+
+        maxLinearVelX: 0.0
+        minLinearVelX: -0.0
+        maxLinearVelY: 0.30
+        minLinearVelY: -0.30
+        maxAngularVelZ: 0.0
+        minAngularVelZ: -0.0
+
+        observationHistorySize: 1
+        singleObservationSize: 59
+        observationComponents: [ "sidewalk_euler", "base_ang_vel", "projected_gravity", "pos_delta", "joint_pos", "joint_vel", "prev_action" ]
+        observationComponentSizes: [ 3, 3, 3, 2, 16, 16, 16 ]
+        observationMin: -360.0
+        observationMax: 360.0
+
+        linearVelScale: 1.0
+        angularVelScale: 0.25
+        angularVelCmdScale: 1.0
+        dofPos: 1.0
+        dofVel: 0.05
+
+        actionScale: [ 0.125, 0.25, 0.25,
+                       0.125, 0.25, 0.25,
+                       0.125, 0.25, 0.25,
+                       0.125, 0.25, 0.25,
+                       5.0, 5.0, 5.0, 5.0 ]
+
+        # ============ 模型5: BeyondMimic上下车策略 ============
+      - name: "policy_v2第二版下车.onnx"
+        modelName: "beyondmimic_climb_down_s5"
+        description: "RL beyondMimic model for climb down car S5 stage"
+        version: "v1.0.0"
+
+        dofIndexMap: [ 0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11, 12, 13, 14, 15 ]
+
+        # 对应 subMode ID
+        subMode: "DISMOUNT_S05_FRONT_LEG_TO_GROUND"
+        subModeId: 0x55
+
+        # 默认关节角度
+        defaultDofPos: [ 0.0064723, -0.00647026, 0.0064723, -0.00647026,
+                         0.733403,  0.733403,  -0.751423, -0.751423,
+                         -1.31306,  -1.31306,  1.30882, 1.30882,
+                         0.0, 0.0, 0.0, 0.0 ]
+
+        rlKp: [ 35.0, 35.0, 35.0, 35.0,
+                35.0, 35.0, 35.0, 35.0,
+                35.0, 35.0, 35.0, 35.0,
+                0.0, 0.0, 0.0, 0.0 ]
+        rlKd: [ 0.8, 0.8, 0.8, 0.8,
+                0.8, 0.8, 0.8, 0.8,
+                0.8, 0.8, 0.8, 0.8,
+                0.6, 0.6, 0.6, 0.6 ]
+
+        # defaultDofPos: [ 0.0, -0.0, 0.0, -0.0,
+        #                 0.610812,  0.610812,  0.698123, 0.698123,
+        #                 -0.785317,  -0.785317,1.0472,1.0472,
+        #                 0.0, 0.0, 0.0, 0.0 ]
+
+        # rlKp: [ 45.0, 45.0, 45.0, 45.0,
+        #         45.0, 45.0, 45.0, 45.0,
+        #         45.0, 45.0, 45.0, 45.0,
+        #         0.0, 0.0, 0.0, 0.0 ]
+        # rlKd: [ 1.2, 1.2, 1.2, 1.2,
+        #         1.2, 1.2, 1.2, 1.2,
+        #         1.2, 1.2, 1.2, 1.2,
+        #         0.8, 0.8, 0.8, 0.8 ]
+        # 步态参数
+        cycleTime: 0.5
+        usePhase: false
+
+        # 速度限制
+        maxLinearVelX: 1.0
+        minLinearVelX: -1.0
+        maxLinearVelY: 0.0
+        minLinearVelY: -0.0
+        maxAngularVelZ: 0.8
+        minAngularVelZ: -0.8
+
+        # 观测配置
+        observationHistorySize: 1
+        singleObservationSize: 89
+        observationComponents: [ "whole_body_tracking/motion_command", "whole_body_tracking/motion_anchor_ori_b", "base_ang_vel", "joint_pos", "joint_vel", "prev_action" ]
+        observationComponentSizes: [ 32, 6, 3, 16, 16, 16 ]
+        observationMin: -360.0
+        observationMax: 360.0
+
+        # ============ 观测归一化缩放系数 ============
+        linearVelScale: 1.0         # 线速度缩放
+        angularVelScale: 1.0        # 基座角速度缩放
+        dofPos: 1.0                 # 关节位置缩放
+        dofVel: 1.0                 # 关节速度缩放
+        angularVelCmdScale: 1.0     # 角速度命令缩放
+
+        # 动作缩放系数
+        actionScale: [ 0.125, 0.125, 0.125, 0.125,
+                       0.25, 0.25, 0.25, 0.25,
+                       0.25, 0.25, 0.25, 0.25,
+                       5.0, 5.0, 5.0, 5.0 ]
+
+        # BeyondMimic专属配置
+        motionFile: "pcbv2_x6u_down0720_23col_interp_smooth.csv"
+        motionFps: 50.0
+        motionReferenceInPolicyOrder: true
+        holdMotionAtLastFrame: true
+        beyondmimicTransitionDurationSec: 0.3
+        beyondmimicPrePolicyHoldSteps: 4
+      
+      # ============ 模型5: TOPSUN 后轮站立+速度跟踪 (0x56) ============
+      # encoder_policy command 维数（可独立开关，对齐训练 CommandsObs 顺序）:
+      #   standModeCmd / frontLegCmd 均 false → command(3)=[vx,vy,yaw]           Actor 56
+      #   仅 frontLegCmd              → command(4)=[vx,vy,yaw,alpha]        Actor 57
+      #   仅 standModeCmd             → command(4)=[vx,vy,yaw,mode]         Actor 57
+      #   两者都开（FrontLeg+mode）    → command(5)=[vx,vy,yaw,mode,alpha]   Actor 58
+      # mode∈{0..standModeMax}: 0四足 / 1后腿站 / 2前腿站 / 3左侧立 / 4右侧立；alpha∈[0,1]
+      # standModeMax=2 → 三方向旧模型（←/→ 无反应）；=4 → 五方向新模型
+      # 键盘/手柄: [/]=α；X/M=0，↓=1，↑=2，←=3，→=4；进模型默认 mode=0
+      # encoder: 10×50=500 → 3；policy 50 = ang_vel*0.25 + gravity + dof_pos(12) + dof_vel*0.05 + actions
+      - name: "policy_0915-allcmd-175.onnx"
+        modelName: "topsun_rear_wheel_stand"
+        description: "TOPSUN_V2 rear-wheel stand; optional stand-mode + front-leg alpha cmd"
+        version: "v1.0.0"
+        encoderPolicy: true
+        encoderName: "encoder_0915-allcmd-175.onnx"
+
+        # 兼容旧模型：只开 frontLegCmd；新 FrontLeg+mode 模型两者都 true
+        standModeCmd: true   # false=不带 mode 维
+        standModeDefault: 0.0
+        standModeMax: 4.0    # 2=仅0/1/2；五方向模型改为 4.0
+        frontLegCmd: false # true   # false=不带 alpha 维
+        frontLegAlphaDefault: 0.0
+        frontLegAlphaStep: 0.1
+
+        dofIndexMap: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 ]
+
+        subMode: "HIGH_HEIGHT_FRONT_LEG_CONTROL"
+        subModeId: 0x56
+
+        defaultDofPos: [ 0.0, 0.81, -1.53,
+                         0.0, 0.81, -1.53,
+                         0.0, -0.81, 1.53,
+                         0.0, -0.81, 1.53,
+                         0.0, 0.0, 0.0, 0.0 ]
+
+        rlKp: [ 40.0, 40.0, 40.0,
+                40.0, 40.0, 40.0,
+                40.0, 40.0, 40.0,
+                40.0, 40.0, 40.0,
+                0.0, 0.0, 0.0, 0.0 ]
+        rlKd: [ 1.5, 1.5, 1.5,
+                1.5, 1.5, 1.5,
+                1.5, 1.5, 1.5,
+                1.5, 1.5, 1.5,
+                0.5, 0.5, 0.5, 0.5 ]
+
+        cycleTime: 0.5
+        usePhase: false
+
+        # 对齐 topsun_base_env_cfg CommandsCfg
+        maxLinearVelX: 1.0
+        minLinearVelX: -1.0
+        maxLinearVelY: 0.0
+        minLinearVelY: -0.0
+        maxAngularVelZ: 1.0
+        minAngularVelZ: -1.0
+        # 对齐 sim2sim clip_actions ±100（scale=1 → 轮速 rad/s）；切勿用 10
+        wheelVelClip: 100.0
+
+        observationHistorySize: 10
+        singleObservationSize: 50
+        observationComponents: [ "base_ang_vel", "projected_gravity", "joint_pos", "joint_vel", "prev_action" ]
+        observationComponentSizes: [ 3, 3, 12, 16, 16 ]
+        observationMin: -100.0
+        observationMax: 100.0
+        useWheelDofPos: false
+
+        linearVelScale: 1.0
+        angularVelScale: 0.25
+        angularVelCmdScale: 1.0
+        dofPos: 1.0
+        dofVel: 0.05
+
+        actionScale: [ 0.25, 0.25, 0.25,
+                       0.25, 0.25, 0.25,
+                       0.25, 0.25, 0.25,
+                       0.25, 0.25, 0.25,
+                       1.0, 1.0, 1.0, 1.0 ]
+
+
+      # ============ 模型6(原): CMoE PIT 感知运控 (0x57) — 已注释，让位给空翻组 ============
+      # 若要恢复 PIT：注释下方空翻组全部条目，并取消本段注释（同 subMode 0x57 只能启用一种）
+      # ============ 模型6: 带感知的复杂地形运动策略 ============
+      # - name: "policy_20260715_moe_pit.onnx"
+      #   modelName: "pit_cmoe_policy_pit_5"
+      #   description: "CMoE PIT policy for sim2sim"
+      #   version: "v1.0.0"
+
+      # # 电机索引映射（模型输出 -> 实际电机）
+      #   dofIndexMap: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 ]
+
+      # # 对应 subMode 的枚举和ID (robot_mode_enum.h 中定义)
+      #   subMode: "ONNX_MODE2"
+      #   subModeId: 0x57
+
+      # # 默认关节角度
+      #   defaultDofPos: [ 0.0, 0.81, -1.535,
+      #                    0.0, 0.81, -1.535,
+      #                    0.0, -0.81, 1.535,
+      #                    0.0, -0.81, 1.535,
+      #                    0.0, 0.0, 0.0, 0.0 ]
+
+      # # 16维独立增益
+      #   rlKp: [ 35.0, 35.0, 35.0, 35.0,
+      #           35.0, 35.0, 35.0, 35.0,
+      #           35.0, 35.0, 35.0, 35.0,
+      #           0.0, 0.0, 0.0, 0.0 ]
+      #   rlKd: [ 0.8, 0.8, 0.8, 0.8,
+      #           0.8, 0.8, 0.8, 0.8,
+      #           0.8, 0.8, 0.8, 0.8,
+      #           0.6, 0.6, 0.6, 0.6 ]
+
+      # # 步态参数
+      #   cycleTime: 0.5
+      #   usePhase: true
+      #   phaseSource: "deploy"
+
+      # # 速度限制
+      #   maxLinearVelX: 1.5
+      #   minLinearVelX: -1.5
+      #   maxLinearVelY: 0.0
+      #   minLinearVelY: -0.0
+      #   maxAngularVelZ: 1.0
+      #   minAngularVelZ: -1.0
+
+      # # 观测配置
+      #   observationHistorySize: 10
+      #   singleObservationSize: 55
+      #   requiresElevationHistory: true
+      #   observationComponents: [ "base_ang_vel", "projected_gravity", "command", "phase_sin", "phase_cos", "joint_pos", "joint_vel", "prev_action" ]
+      #   observationComponentSizes: [ 3, 3, 3, 1, 1, 12, *motorCount, *motorCount ]
+      #   observationMin: -360.0
+      #   observationMax: 360.0
+
+      # # ============ 观测归一化缩放系数 ==========
+      #   linearVelScale: 1.0         # 线速度缩放
+      #   angularVelScale: 0.25       # 基座角速度缩放
+      #   dofPos: 1.0                 # 关节位置缩放
+      #   dofVel: 0.05                # 关节速度缩放
+
+      # # 动作缩放系数
+      #   actionScale: [ 0.125, 0.25, 0.25, 0.125, 0.25, 0.25, 0.125, 0.25, 0.25, 0.125, 0.25, 0.25, 5.0, 5.0, 5.0, 5.0 ]
+
+
+      # ============ 空翻组 (ONNX_MODE2 / 0x57) ============
+      # flipGroup 必须相同才能共用 subMode；N 循环 前/后/左/右，P 执行
+      # 前/后 = Topsun phase-flip（76-dim）；左/右 = BeyondMimic
+      # 前空翻：Topsun phase-flip
+      - name: "policy_0908-frontflip-210.onnx"
+        modelName: "topsun_phase_frontflip"
+        description: "Topsun phase-conditioned frontflip (76-dim); mixed in beyondmimic_flip group"
+        version: "v1.0.0"
+        flipGroup: "beyondmimic_flip"
+        flipOrder: 0
+        topsunPhaseFlip: true
+        # POLICY_JOINT_NAMES: FL/FR/RL/RR hip-thigh-calf + wheels
+        dofIndexMap: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 ]
+        subMode: "ONNX_MODE2"
+        subModeId: 0x57
+        defaultDofPos: [ 0.0, 0.81, -1.535,
+                         0.0, 0.81, -1.535,
+                         0.0, -0.81, 1.535,
+                         0.0, -0.81, 1.535,
+                         0.0, 0.0, 0.0, 0.0 ]
+        rlKp: [ 40.0, 40.0, 40.0,
+                40.0, 40.0, 40.0,
+                40.0, 40.0, 40.0,
+                40.0, 40.0, 40.0,
+                0.0, 0.0, 0.0, 0.0 ]
+        rlKd: [ 1.0, 1.0, 1.0,
+                1.0, 1.0, 1.0,
+                1.0, 1.0, 1.0,
+                1.0, 1.0, 1.0,
+                1.0, 1.0, 1.0, 1.0 ]
+        cycleTime: 2.0
+        usePhase: true
+        phaseDurationSec: 2.0
+        topsunRecoverSec: 2.0
+        maxLinearVelX: 0.0
+        minLinearVelX: -0.0
+        maxLinearVelY: 0.0
+        minLinearVelY: -0.0
+        maxAngularVelZ: 0.0
+        minAngularVelZ: -0.0
+        observationHistorySize: 1
+        singleObservationSize: 76
+        observationComponents: [ "base_ang_vel", "projected_gravity", "joint_pos", "joint_vel", "action", "prev_action", "phase_features" ]
+        observationComponentSizes: [ 3, 3, 16, 16, 16, 16, 6 ]
+        observationMin: -100.0
+        observationMax: 100.0
+        useWheelDofPos: false
+        linearVelScale: 1.0
+        angularVelScale: 0.25
+        dofPos: 1.0
+        dofVel: 0.05
+        angularVelCmdScale: 1.0
+        # legs action_scale=0.5, wheels wheel_vel_scale=5.0
+        actionScale: [ 0.5, 0.5, 0.5,
+                       0.5, 0.5, 0.5,
+                       0.5, 0.5, 0.5,
+                       0.5, 0.5, 0.5,
+                       5.0, 5.0, 5.0, 5.0 ]
+        actionClip: 100.0
+        actionSlewEnable: true
+        targetVelocityLimit: 12.57
+        actionSlewDt: 0.02
+        wheelVelClip: 100.0
+
+      # 后空翻：Topsun phase-flip（与组内 BeyondMimic 共用 flipGroup=beyondmimic_flip）
+      - name: "policy_0908-backflip-160.onnx"
+        modelName: "topsun_phase_backflip"
+        description: "Topsun phase-conditioned backflip (76-dim); mixed in beyondmimic_flip group"
+        version: "v1.0.0"
+        flipGroup: "beyondmimic_flip"
+        flipOrder: 1
+        topsunPhaseFlip: true
+        # POLICY_JOINT_NAMES: FL/FR/RL/RR hip-thigh-calf + wheels
+        dofIndexMap: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 ]
+        subMode: "ONNX_MODE2"
+        subModeId: 0x57
+        defaultDofPos: [ 0.0, 0.81, -1.535,
+                         0.0, 0.81, -1.535,
+                         0.0, -0.81, 1.535,
+                         0.0, -0.81, 1.535,
+                         0.0, 0.0, 0.0, 0.0 ]
+        rlKp: [ 40.0, 40.0, 40.0,
+                40.0, 40.0, 40.0,
+                40.0, 40.0, 40.0,
+                40.0, 40.0, 40.0,
+                0.0, 0.0, 0.0, 0.0 ]
+        rlKd: [ 1.0, 1.0, 1.0,
+                1.0, 1.0, 1.0,
+                1.0, 1.0, 1.0,
+                1.0, 1.0, 1.0,
+                1.0, 1.0, 1.0, 1.0 ]
+        cycleTime: 2.0
+        usePhase: true
+        phaseDurationSec: 2.0
+        topsunRecoverSec: 2.0
+        maxLinearVelX: 0.0
+        minLinearVelX: -0.0
+        maxLinearVelY: 0.0
+        minLinearVelY: -0.0
+        maxAngularVelZ: 0.0
+        minAngularVelZ: -0.0
+        observationHistorySize: 1
+        singleObservationSize: 76
+        observationComponents: [ "base_ang_vel", "projected_gravity", "joint_pos", "joint_vel", "action", "prev_action", "phase_features" ]
+        observationComponentSizes: [ 3, 3, 16, 16, 16, 16, 6 ]
+        observationMin: -100.0
+        observationMax: 100.0
+        useWheelDofPos: false
+        linearVelScale: 1.0
+        angularVelScale: 0.25
+        dofPos: 1.0
+        dofVel: 0.05
+        angularVelCmdScale: 1.0
+        # legs action_scale=0.5, wheels wheel_vel_scale=5.0
+        actionScale: [ 0.5, 0.5, 0.5,
+                       0.5, 0.5, 0.5,
+                       0.5, 0.5, 0.5,
+                       0.5, 0.5, 0.5,
+                       5.0, 5.0, 5.0, 5.0 ]
+        actionClip: 100.0
+        actionSlewEnable: true
+        targetVelocityLimit: 12.57
+        actionSlewDt: 0.02
+        wheelVelClip: 100.0
+
+      - name: "policy_0901-leftflip-351.onnx"
+        modelName: "beyondmimic_leftflip"
+        description: "BeyondMimic pcbB leftflip phase2c-soft-land policy_0901-351"
+        version: "v1.0.0"
+        flipGroup: "beyondmimic_flip"
+        flipOrder: 2
+        dofIndexMap: [0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11, 12, 13, 14, 15]
+        subMode: "ONNX_MODE2"
+        subModeId: 0x57
+        defaultDofPos: [ 0.0064723, -0.00647026, 0.0064723, -0.00647026,
+                        0.733403,  0.733403,  -0.751423, -0.751423,
+                        -1.31306,  -1.31306,  1.30882, 1.30882,
+                        0.0, 0.0, 0.0, 0.0 ]
+        rlKp: [ 35.0, 35.0, 35.0, 35.0, 35.0, 35.0, 35.0, 35.0,
+                35.0, 35.0, 35.0, 35.0, 0.0, 0.0, 0.0, 0.0 ]
+        rlKd: [ 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8,
+                0.8, 0.8, 0.8, 0.8, 0.6, 0.6, 0.6, 0.6 ]
+        cycleTime: 0.5
+        usePhase: false
+        maxLinearVelX: 1.0
+        minLinearVelX: -1.0
+        maxLinearVelY: 0.0
+        minLinearVelY: -0.0
+        maxAngularVelZ: 0.8
+        minAngularVelZ: -0.8
+        observationHistorySize: 1
+        singleObservationSize: 89
+        observationComponents: [ "motion_command", "motion_anchor_ori_b", "base_ang_vel", "joint_pos", "joint_vel", "prev_action" ]
+        observationComponentSizes: [ 32, 6, 3, 16, 16, 16 ]
+        observationMin: -100.0
+        observationMax: 100.0
+        useWheelDofPos: false
+        linearVelScale: 1.0
+        angularVelScale: 1.0
+        dofPos: 1.0
+        dofVel: 1.0
+        angularVelCmdScale: 1.0
+        actionScale: [ 0.125, 0.125, 0.125, 0.125, 0.25, 0.25, 0.25, 0.25,
+                      0.25, 0.25, 0.25, 0.25, 5.0, 5.0, 5.0, 5.0 ]
+        motionFile: "leftflip_motion_policy_0901-leftflip-351_81f50hz.csv"
+        motionFps: 50.0
+        motionReferenceInPolicyOrder: true
+        holdMotionAtLastFrame: true
+        beyondmimicTransitionDurationSec: 1.2
+        beyondmimicPrePolicyHoldSteps: 25
+        beyondmimicSettleToStandSec: 0.8
+        beyondmimicSettleLandTimeoutSec: 0.8
+        beyondmimicSettleLandHoldSec: 0.0
+        beyondmimicSettleLandBufferRatio: 0.25
+        wheelVelClip: 10.0
+
+      - name: "policy_0831-rightflip-520.onnx"
+        modelName: "beyondmimic_rightflip"
+        description: "BeyondMimic pcbB rightflip phase2b-level-land policy_0831-520"
+        version: "v1.0.0"
+        flipGroup: "beyondmimic_flip"
+        flipOrder: 3
+        dofIndexMap: [0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11, 12, 13, 14, 15]
+        subMode: "ONNX_MODE2"
+        subModeId: 0x57
+        defaultDofPos: [ 0.0064723, -0.00647026, 0.0064723, -0.00647026,
+                        0.733403,  0.733403,  -0.751423, -0.751423,
+                        -1.31306,  -1.31306,  1.30882, 1.30882,
+                        0.0, 0.0, 0.0, 0.0 ]
+        rlKp: [ 35.0, 35.0, 35.0, 35.0, 35.0, 35.0, 35.0, 35.0,
+                35.0, 35.0, 35.0, 35.0, 0.0, 0.0, 0.0, 0.0 ]
+        rlKd: [ 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8,
+                0.8, 0.8, 0.8, 0.8, 0.6, 0.6, 0.6, 0.6 ]
+        cycleTime: 0.5
+        usePhase: false
+        maxLinearVelX: 1.0
+        minLinearVelX: -1.0
+        maxLinearVelY: 0.0
+        minLinearVelY: -0.0
+        maxAngularVelZ: 0.8
+        minAngularVelZ: -0.8
+        observationHistorySize: 1
+        singleObservationSize: 89
+        observationComponents: [ "motion_command", "motion_anchor_ori_b", "base_ang_vel", "joint_pos", "joint_vel", "prev_action" ]
+        observationComponentSizes: [ 32, 6, 3, 16, 16, 16 ]
+        observationMin: -100.0
+        observationMax: 100.0
+        useWheelDofPos: false
+        linearVelScale: 1.0
+        angularVelScale: 1.0
+        dofPos: 1.0
+        dofVel: 1.0
+        angularVelCmdScale: 1.0
+        actionScale: [ 0.125, 0.125, 0.125, 0.125, 0.25, 0.25, 0.25, 0.25,
+                      0.25, 0.25, 0.25, 0.25, 5.0, 5.0, 5.0, 5.0 ]
+        motionFile: "rightflip_motion_policy_0831-rightflip-520_81f50hz.csv"
+        motionFps: 50.0
+        motionReferenceInPolicyOrder: true
+        holdMotionAtLastFrame: true
+        beyondmimicTransitionDurationSec: 1.2
+        beyondmimicPrePolicyHoldSteps: 25
+        beyondmimicSettleToStandSec: 0.8
+        beyondmimicSettleLandTimeoutSec: 0.8
+        beyondmimicSettleLandHoldSec: 0.0
+        beyondmimicSettleLandBufferRatio: 0.25
+        wheelVelClip: 10.0
+
+      # ============ Topsun Spring Jump 组（占用 0x58 / Key9） ============
+      # flipGroup 共用 subMode；N 循环方向，WASD 调距离，P 起跳，Space 清零/回站
+      # 顺序: 0前 / 1后 / 2左(占位) / 3右(Sep10 rightjump)
+      # Obs(57×10): cmd(3)+ang_vel(3)+euler(3)+dof_pos(16)+dof_vel(16)+prev_action(16)
+      # command: 距离(m)+jump；前/后用 dx，左/右用 dy（右跳 dy<0）
+      - name: "policy_0902_frontjump.onnx"
+        modelName: "spring_jump_front"
+        description: "Topsun spring jump FRONT; subModeId 0x58"
+        version: "v1.1.0"
+        flipGroup: "spring_jump"
+        flipOrder: 0
+        commandDeadThreshold: 0.0
+        absoluteCommand: true
+        dofIndexMap: [ 0, 1, 2, 12, 3, 4, 5, 13, 6, 7, 8, 14, 9, 10, 11, 15 ]
+        subMode: "QUIETPAW_LOCOMOTION"
+        subModeId: 0x58
+        defaultDofPos: [ 0.0, 0.81, -1.535, 0.0,
+                         0.0, 0.81, -1.535, 0.0,
+                         0.0, -0.81, 1.535, 0.0,
+                         0.0, -0.81, 1.535, 0.0 ]
+        rlKp: [ 40.0, 40.0, 40.0, 0.0, 40.0, 40.0, 40.0, 0.0,
+                40.0, 40.0, 40.0, 0.0, 40.0, 40.0, 40.0, 0.0 ]
+        rlKd: [ 1.5, 1.5, 1.5, 0.5, 1.5, 1.5, 1.5, 0.5,
+                1.5, 1.5, 1.5, 0.5, 1.5, 1.5, 1.5, 0.5 ]
+        cycleTime: 0.5
+        usePhase: false
+        maxLinearVelX: 1.5
+        minLinearVelX: -1.5
+        maxLinearVelY: 1.2
+        minLinearVelY: -1.2
+        maxAngularVelZ: 1.0
+        minAngularVelZ: 0.0
+        observationHistorySize: 10
+        singleObservationSize: 57
+        # yaw 用 sidewalk 相对快照：训练 spawn yaw≈0；部署任意朝向时相对 yaw=0，避免绝对 yaw 导致拧身
+        observationComponents: [ "command", "base_ang_vel", "sidewalk_euler", "joint_pos", "joint_vel", "prev_action" ]
+        observationComponentSizes: [ 3, 3, 3, *motorCount, *motorCount, *motorCount ]
+        observationMin: -100.0
+        observationMax: 100.0
+        useWheelDofPos: true
+        wheelVelClip: 100.0
+        linearVelScale: 1.0
+        angularVelScale: 0.25
+        angularVelCmdScale: 1.0
+        dofPos: 1.0
+        dofVel: 0.05
+        actionScale: [ 0.25, 0.25, 0.25, 5.0, 0.25, 0.25, 0.25, 5.0,
+                       0.25, 0.25, 0.25, 5.0, 0.25, 0.25, 0.25, 5.0 ]
+
+      - name: "policy_0902_backjump.onnx"
+        modelName: "spring_jump_back"
+        description: "Topsun spring jump BACK; subModeId 0x58"
+        version: "v1.1.0"
+        flipGroup: "spring_jump"
+        flipOrder: 1
+        commandDeadThreshold: 0.0
+        absoluteCommand: true
+        dofIndexMap: [ 0, 1, 2, 12, 3, 4, 5, 13, 6, 7, 8, 14, 9, 10, 11, 15 ]
+        subMode: "QUIETPAW_LOCOMOTION"
+        subModeId: 0x58
+        defaultDofPos: [ 0.0, 0.81, -1.535, 0.0,
+                         0.0, 0.81, -1.535, 0.0,
+                         0.0, -0.81, 1.535, 0.0,
+                         0.0, -0.81, 1.535, 0.0 ]
+        rlKp: [ 40.0, 40.0, 40.0, 0.0, 40.0, 40.0, 40.0, 0.0,
+                40.0, 40.0, 40.0, 0.0, 40.0, 40.0, 40.0, 0.0 ]
+        rlKd: [ 1.5, 1.5, 1.5, 0.5, 1.5, 1.5, 1.5, 0.5,
+                1.5, 1.5, 1.5, 0.5, 1.5, 1.5, 1.5, 0.5 ]
+        cycleTime: 0.5
+        usePhase: false
+        maxLinearVelX: 1.5
+        minLinearVelX: -1.5
+        maxLinearVelY: 1.2
+        minLinearVelY: -1.2
+        maxAngularVelZ: 1.0
+        minAngularVelZ: 0.0
+        observationHistorySize: 10
+        singleObservationSize: 57
+        observationComponents: [ "command", "base_ang_vel", "sidewalk_euler", "joint_pos", "joint_vel", "prev_action" ]
+        observationComponentSizes: [ 3, 3, 3, *motorCount, *motorCount, *motorCount ]
+        observationMin: -100.0
+        observationMax: 100.0
+        useWheelDofPos: true
+        wheelVelClip: 100.0
+        linearVelScale: 1.0
+        angularVelScale: 0.25
+        angularVelCmdScale: 1.0
+        dofPos: 1.0
+        dofVel: 0.05
+        actionScale: [ 0.25, 0.25, 0.25, 5.0, 0.25, 0.25, 0.25, 5.0,
+                       0.25, 0.25, 0.25, 5.0, 0.25, 0.25, 0.25, 5.0 ]
+
+      # TODO: 替换为真正的左跳 ONNX（当前占位 = front）
+      - name: "policy_spring_left.onnx"
+        modelName: "spring_jump_left"
+        description: "Topsun spring jump LEFT (PLACEHOLDER=front); subModeId 0x58"
+        version: "v1.1.0-placeholder"
+        flipGroup: "spring_jump"
+        flipOrder: 2
+        commandDeadThreshold: 0.0
+        absoluteCommand: true
+        dofIndexMap: [ 0, 1, 2, 12, 3, 4, 5, 13, 6, 7, 8, 14, 9, 10, 11, 15 ]
+        subMode: "QUIETPAW_LOCOMOTION"
+        subModeId: 0x58
+        defaultDofPos: [ 0.0, 0.81, -1.535, 0.0,
+                         0.0, 0.81, -1.535, 0.0,
+                         0.0, -0.81, 1.535, 0.0,
+                         0.0, -0.81, 1.535, 0.0 ]
+        rlKp: [ 40.0, 40.0, 40.0, 0.0, 40.0, 40.0, 40.0, 0.0,
+                40.0, 40.0, 40.0, 0.0, 40.0, 40.0, 40.0, 0.0 ]
+        rlKd: [ 1.5, 1.5, 1.5, 0.5, 1.5, 1.5, 1.5, 0.5,
+                1.5, 1.5, 1.5, 0.5, 1.5, 1.5, 1.5, 0.5 ]
+        cycleTime: 0.5
+        usePhase: false
+        maxLinearVelX: 1.5
+        minLinearVelX: -1.5
+        maxLinearVelY: 2.0
+        minLinearVelY: -2.0
+        maxAngularVelZ: 1.0
+        minAngularVelZ: 0.0
+        observationHistorySize: 10
+        singleObservationSize: 57
+        observationComponents: [ "command", "base_ang_vel", "sidewalk_euler", "joint_pos", "joint_vel", "prev_action" ]
+        observationComponentSizes: [ 3, 3, 3, *motorCount, *motorCount, *motorCount ]
+        observationMin: -100.0
+        observationMax: 100.0
+        useWheelDofPos: true
+        wheelVelClip: 100.0
+        linearVelScale: 1.0
+        angularVelScale: 0.25
+        angularVelCmdScale: 1.0
+        dofPos: 1.0
+        dofVel: 0.05
+        actionScale: [ 0.25, 0.25, 0.25, 5.0, 0.25, 0.25, 0.25, 5.0,
+                       0.25, 0.25, 0.25, 5.0, 0.25, 0.25, 0.25, 5.0 ]
+
+      # 右跳：对齐 jump/sim2sim_topsun_right_jump.py（cmd=[0,-dist,jump]，准备 ~1.1s 再起跳）
+      - name: "policy_Sep10_10-48-12_0_rightjump.onnx"
+        modelName: "spring_jump_right"
+        description: "Topsun spring jump RIGHT Sep10; subModeId 0x58"
+        version: "v1.2.0"
+        flipGroup: "spring_jump"
+        flipOrder: 3
+        commandDeadThreshold: 0.0
+        absoluteCommand: true
+        # 对齐训练 command_frame∈[50,60] @50Hz → ~1.1s jump_cmd=0 再置 1
+        springJumpPrepareSec: 1.1
+        dofIndexMap: [ 0, 1, 2, 12, 3, 4, 5, 13, 6, 7, 8, 14, 9, 10, 11, 15 ]
+        subMode: "QUIETPAW_LOCOMOTION"
+        subModeId: 0x58
+        defaultDofPos: [ 0.0, 0.81, -1.535, 0.0,
+                         0.0, 0.81, -1.535, 0.0,
+                         0.0, -0.81, 1.535, 0.0,
+                         0.0, -0.81, 1.535, 0.0 ]
+        rlKp: [ 40.0, 40.0, 40.0, 0.0, 40.0, 40.0, 40.0, 0.0,
+                40.0, 40.0, 40.0, 0.0, 40.0, 40.0, 40.0, 0.0 ]
+        rlKd: [ 1.5, 1.5, 1.5, 0.5, 1.5, 1.5, 1.5, 0.5,
+                1.5, 1.5, 1.5, 0.5, 1.5, 1.5, 1.5, 0.5 ]
+        cycleTime: 0.5
+        usePhase: false
+        maxLinearVelX: 1.5
+        minLinearVelX: -1.5
+        maxLinearVelY: 2.0
+        minLinearVelY: -2.0
+        maxAngularVelZ: 1.0
+        minAngularVelZ: 0.0
+        observationHistorySize: 10
+        singleObservationSize: 57
+        observationComponents: [ "command", "base_ang_vel", "sidewalk_euler", "joint_pos", "joint_vel", "prev_action" ]
+        observationComponentSizes: [ 3, 3, 3, *motorCount, *motorCount, *motorCount ]
+        observationMin: -100.0
+        observationMax: 100.0
+        useWheelDofPos: true
+        wheelVelClip: 100.0
+        linearVelScale: 1.0
+        angularVelScale: 0.25
+        angularVelCmdScale: 1.0
+        dofPos: 1.0
+        dofVel: 0.05
+        actionScale: [ 0.25, 0.25, 0.25, 5.0, 0.25, 0.25, 0.25, 5.0,
+                       0.25, 0.25, 0.25, 5.0, 0.25, 0.25, 0.25, 5.0 ]

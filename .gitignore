@@ -14,6 +14,7 @@ Cargo.lock
 
 # Python
 __pycache__
+.venv/
 
 # IDE
 .vscode
@@ -33,6 +34,11 @@ MUJOCO_LOG.TXT
 # Data
 .cache
 *.json
+!policy/0315/basic_walk/source.json
+!policy/0315/basic_walk/v2_basic_walk.json
+!policy/0315/basic_walk/deployment.json
+!policy/0315/basic_walk/validation.json
+!src/rl_sar/test/v2_control_fixture.json
 
 # temp
 *.zip
@@ -41,4 +47,5 @@ MUJOCO_LOG.TXT
 temp_extract*/
 
 # robot descriptions
-rl_sar_zoo
+rl_sar_zoo/*
+!src/rl_sar_zoo/0315_description/

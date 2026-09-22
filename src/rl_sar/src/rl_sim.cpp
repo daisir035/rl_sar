@@ -153,7 +153,7 @@ RL_Sim::RL_Sim(int argc, char **argv)
     this->loop_control = std::make_shared<LoopFunc>("loop_control", this->params.Get<float>("dt"), std::bind(&RL_Sim::RobotControl, this));
     this->loop_rl = std::make_shared<LoopFunc>("loop_rl", this->params.Get<float>("dt") * this->params.Get<int>("decimation"), std::bind(&RL_Sim::RunModel, this));
     this->loop_control->start();
-    this->loop_rl->start();
+    if (this->robot_name != "tita") this->loop_rl->start();
 
     // keyboard
     this->loop_keyboard = std::make_shared<LoopFunc>("loop_keyboard", 0.05, std::bind(&RL_Sim::KeyboardInterface, this));
@@ -436,9 +436,11 @@ void RL_Sim::JoyCallback(
     if (this->joy_msg.buttons[5] && this->joy_msg.axes[6] > 0) this->control.SetGamepad(Input::Gamepad::RB_DPadLeft);
     if (this->joy_msg.buttons[4] && this->joy_msg.buttons[5]) this->control.SetGamepad(Input::Gamepad::LB_RB);
 
-    this->control.x = this->joy_msg.axes[1]; // LY
-    this->control.y = this->joy_msg.axes[0]; // LX
-    this->control.yaw = this->joy_msg.axes[3]; // RX
+    const auto command = Control::JoystickCommand(this->joy_msg.axes[1], this->joy_msg.axes[0],
+                                                  this->joy_msg.axes[3], this->robot_name == "tita");
+    this->control.x = command[0];
+    this->control.y = command[1];
+    this->control.yaw = command[2];
 }
 
 #if defined(USE_ROS1)
