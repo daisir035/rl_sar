@@ -11,5 +11,5 @@
   "imported_to": "policy/0315/dreamwaq/v3dwq_b7bc7dae_model_6000.onnx",
   "import_date": "2026-11-02",
   "remote_slot": "policy_0913-dwq-795.onnx",
-  "hardware_validation": "unverified; export checked against PyTorch only"
+  "hardware_validation": "deployed on the robot's 0x52 slot (the dwq Baseline, preset himloco-20261102)"
 }

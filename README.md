@@ -2,8 +2,9 @@
 
 This checkout supports the remote V2 wheeled quadruped profiles
 `0315/basic_walk` and `0315/dreamwaq`. The local robot retains its intentional 16-DoF wheel
-conversion. Other robot policies and obsolete binaries were retired outside
-this checkout; historical training artifacts were not deleted.
+conversion. Code for other robots, ROS, Gazebo and hardware SDKs was removed
+(tag `archive/upstream-multirobot-20261129`); the models kept here, and why, are
+set out in `AGENTS.md`.
 
 ## Build and Run
 
