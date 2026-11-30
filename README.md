@@ -43,6 +43,15 @@ stick's horizontal axis controls yaw. The camera starts behind the robot and
 follows its heading. Reload the remote-control page after restarting its bridge
 when updating the web controls.
 
+## Web Remote Control
+
+`rl_sim_mujoco` listens for UDP commands on `0.0.0.0:9876`
+(`x=0.50&y=0.00&yaw=0.20&state=locomotion`; velocities in [-1, 1], `state` one of
+`getup`, `locomotion`, `getdown`, `passive`). `scripts/udp_remote_bridge.py [SIM_HOST]`
+serves a phone page on port 5000 and forwards it to the simulator (default
+`127.0.0.1`). The left pad sets forward/lateral velocity, the right pad yaw; the
+buttons switch the same states as the controller.
+
 ## Scenes
 
 The launcher checks scene compatibility with the built MuJoCo binary. Invalid
