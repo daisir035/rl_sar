@@ -9,6 +9,7 @@ Then open http://<machine-ip>:5000/ on your mobile browser.
 """
 
 import socket
+import math
 import sys
 from pathlib import Path
 
@@ -116,6 +117,7 @@ HTML_PAGE = """<!DOCTYPE html>
 <body>
 <header>rl_sar Remote Control</header>
 <div class="status" id="status">Connecting...</div>
+<div class="status" id="gamepad-status">Gamepad: press any button to connect</div>
 <div class="main">
   <div class="info">
     <span id="vel-display">VEL: x=0.00 y=0.00 yaw=0.00</span>
@@ -156,25 +158,26 @@ const velEl = document.getElementById('vel-display');
 const stateEl = document.getElementById('state-display');
 
 let cmd = { x: 0.0, y: 0.0, yaw: 0.0 };
-let lastSent = '';
+let sending = false;
 let maxMove = 1.5;
 let maxYaw = 1.0;
 
 function sendCmd() {
   const payload = `x=${cmd.x.toFixed(2)}&y=${cmd.y.toFixed(2)}&yaw=${cmd.yaw.toFixed(2)}`;
-  if (payload === lastSent) return;
-  lastSent = payload;
+  if (document.hidden || sending) return;
+  sending = true;
   fetch('/cmd', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: payload
-  }).then(r => r.text()).then(t => {
+  }).then(async r => {
+    if (!r.ok || (await r.json()).udp_response !== 'ok') throw new Error('No UDP acknowledgement');
     statusEl.textContent = 'Connected';
     statusEl.style.color = '#4ecca3';
   }).catch(e => {
     statusEl.textContent = 'Disconnected';
     statusEl.style.color = '#e94560';
-  });
+  }).finally(() => { sending = false; });
 }
 
 function updateVelDisplay() {
@@ -182,6 +185,91 @@ function updateVelDisplay() {
 }
 
 setInterval(sendCmd, 50); // 20 Hz
+
+const gamepadStatusEl = document.getElementById('gamepad-status');
+let gamepadIndex = null;
+let previousButtons = [];
+
+function applyStickDeadzone(x, y) {
+  const deadzone = 0.25;
+  const magnitude = Math.hypot(x || 0, y || 0);
+  if (magnitude <= deadzone) return [0, 0];
+  const scale = Math.min((magnitude - deadzone) / (1 - deadzone), 1) / magnitude;
+  return [x * scale, y * scale];
+}
+
+function sendState(state) {
+  stateEl.textContent = 'State: ' + state;
+  fetch('/cmd', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `state=${state}`
+  }).catch(() => {});
+}
+
+function resetGamepad() {
+  gamepadIndex = null;
+  previousButtons = [];
+  cmd.x = 0;
+  cmd.y = 0;
+  cmd.yaw = 0;
+  updateVelDisplay();
+  gamepadStatusEl.textContent = 'Gamepad: disconnected — press any button to reconnect';
+  gamepadStatusEl.style.color = '#e94560';
+}
+
+function pollGamepad() {
+  if (!navigator.getGamepads) {
+    gamepadStatusEl.textContent = 'Gamepad API is not supported by this browser';
+    return;
+  }
+  const pads = navigator.getGamepads();
+  let pad = gamepadIndex === null ? null : pads[gamepadIndex];
+  if (!pad) {
+    pad = Array.from(pads).find(candidate => candidate && candidate.connected);
+    gamepadIndex = pad ? pad.index : null;
+  }
+  if (!pad) return;
+
+  // Qt's older Chromium exposes this Bluetooth Xbox as raw HID, not standard.
+  const rawXbox = pad.mapping === '' && /Vendor: 045e Product: 0b13/i.test(pad.id)
+    && pad.axes.length === 8 && pad.buttons.length === 15;
+  if (pad.mapping !== 'standard' && !rawXbox) {
+    resetGamepad();
+    gamepadStatusEl.textContent = `Unsupported gamepad mapping: ${pad.id}; use the on-screen controls`;
+    return;
+  }
+  const buttonStates = rawXbox
+    ? { 0: 'getup', 1: 'getdown', 3: 'locomotion', 4: 'passive' }
+    : { 0: 'getup', 1: 'getdown', 2: 'locomotion', 3: 'passive' };
+  // Both supported layouts use right-stick X/Y = 2/3.
+  const rightAxisX = 2;
+  gamepadStatusEl.textContent = `Gamepad: ${pad.id} | ${rawXbox ? 'Xbox Bluetooth raw' : 'standard'} | X=${rawXbox ? 3 : 2}, Y=${rawXbox ? 4 : 3} | Right stick axes ${rightAxisX}/${rightAxisX + 1} | A GetUp · B GetDown · X RL Run · Y Passive`;
+  gamepadStatusEl.style.color = '#4ecca3';
+
+  // A connected physical gamepad takes precedence over the on-screen pads.
+  const [leftX, leftY] = applyStickDeadzone(pad.axes[0], pad.axes[1]);
+  const [rightX] = applyStickDeadzone(pad.axes[rightAxisX], pad.axes[rightAxisX + 1]);
+  cmd.x = -leftY * maxMove;
+  cmd.y = tita ? 0 : -leftX * maxMove;
+  cmd.yaw = -(tita ? leftX : rightX) * maxYaw;
+  updateVelDisplay();
+
+  Object.entries(buttonStates).forEach(([index, state]) => {
+    const pressed = Boolean(pad.buttons[index] && pad.buttons[index].pressed);
+    if (pressed && !previousButtons[index]) sendState(state);
+    previousButtons[index] = pressed;
+  });
+}
+
+window.addEventListener('gamepadconnected', event => {
+  gamepadIndex = event.gamepad.index;
+  previousButtons = [];
+});
+window.addEventListener('gamepaddisconnected', event => {
+  if (event.gamepad.index === gamepadIndex) resetGamepad();
+});
+setInterval(pollGamepad, 50);
 
 function setupPad(element, axisX, axisY, maxValGetter, maxYGetter = maxValGetter) {
   const knob = element.querySelector('.knob');
@@ -284,10 +372,15 @@ def index():
 
 @app.route("/cmd", methods=["POST"])
 def cmd():
-    x = request.form.get("x", "0.0")
-    y = request.form.get("y", "0.0")
-    yaw = request.form.get("yaw", "0.0")
+    try:
+        x, y, yaw = (float(request.form.get(axis, "0.0")) for axis in ("x", "y", "yaw"))
+        if not all(math.isfinite(value) for value in (x, y, yaw)):
+            raise ValueError("Nonfinite velocity")
+    except ValueError:
+        return jsonify({"error": "Velocities must be finite numbers"}), 400
     state = request.form.get("state", "")
+    if state not in ("", "getup", "locomotion", "getdown", "passive"):
+        return jsonify({"error": "Unknown controller state"}), 400
 
     parts = []
     if state:

@@ -13,6 +13,7 @@ next to this GUI via X11 window management (python-xlib).
 
 import os
 import sys
+import xml.etree.ElementTree as ET
 import signal
 import subprocess
 import time
@@ -605,7 +606,22 @@ class Sim2SimGUIPro(QMainWindow):
             for xml_file in sorted(os.listdir(sub_path)):
                 if xml_file.endswith(".xml"):
                     scenes.append(f"{subdir}/{xml_file[:-4]}")
-        self.scene_combo.addItems(scenes)
+        for scene in scenes:
+            path = os.path.join(mjcf_dir, scene + ".xml")
+            try:
+                root = ET.parse(path).getroot()
+                includes_robot = any(os.path.basename(node.get("file", "")) == "0315.xml"
+                                     for node in root.findall("include"))
+                if not includes_robot and root.find(".//joint[@name='FL_hip_joint']") is None:
+                    raise ValueError("not a 0315 robot scene")
+                if os.path.isfile(self._binary_path()):
+                    result = subprocess.run([self._binary_path(), "--validate-scene", path],
+                                            capture_output=True, text=True, timeout=15)
+                    if result.returncode:
+                        raise ValueError(result.stderr.strip() or result.stdout.strip())
+                self.scene_combo.addItem(scene)
+            except (ET.ParseError, OSError, ValueError, subprocess.TimeoutExpired) as error:
+                self.sim_log.append_log_colored(f"Scene skipped: {scene}: {error}\n", QColor(245, 245, 67))
 
     def _generate_terrain(self):
         """Generate terrain scene XML using terrain_generator.py."""
@@ -726,13 +742,18 @@ class Sim2SimGUIPro(QMainWindow):
         self.build_process.setProcessChannelMode(QProcess.MergedChannels)
         self.build_process.readyReadStandardOutput.connect(self._on_build_output)
         self.build_process.finished.connect(self._on_clean_finished)
-        self.build_process.start("bash", ["build.sh", "-c"])
+        self.build_process.start("cmake", ["--build", "cmake_build", "--target", "clean"])
 
     def _on_clean_finished(self, exit_code, exit_status):
         self.btn_clean.setEnabled(True)
         self._check_binary()
-        self.build_log.append_log_colored("\n>>> Clean done\n", QColor(35, 209, 139))
-        self.status_bar.showMessage("Clean done")
+        self._check_binary()
+        if exit_code == 0 and exit_status == QProcess.NormalExit:
+            self.build_log.append_log_colored("\n>>> Clean done\n", QColor(35, 209, 139))
+            self.status_bar.showMessage("Clean done")
+        else:
+            self.build_log.append_log_colored(f"\n>>> Clean failed (exit code: {exit_code})\n", QColor(241, 76, 76))
+            self.status_bar.showMessage("Clean failed")
 
     # ──────────────────────────────────────────────────────────
     #  Simulation
