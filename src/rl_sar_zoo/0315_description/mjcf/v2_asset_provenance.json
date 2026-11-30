@@ -27,9 +27,11 @@
       "sha256": "d258f06cd1fd07278810c5e9b055cb2de3ee356f86c1c41b24f8ef902f3ae699"
     }
   },
-  "primary_remote_path": "/share/locomotion/v2/config/pcb_v2.urdf",
+  "primary_remote_path": "/opt/robot_lab/loco_rl_deploy/share/locomotion/v2/config/pcb_v2.urdf",
+  "primary_remote_host": "nvidia@192.168.66.220:22",
+  "wheel_visual_source": "rl_sar/src/rl_sar_zoo/0315_description/meshes/{FL,FR,RL,RR}_wheel_link.STL; identical meshes and fitted poses in both URDFs and MJCFs",
   "alternative_remote_path": "/home/nvidia/loco_zju/output/arm/loco_rl_deploy/share/locomotion/model/pcb_v2.urdf",
-  "derived_urdf_sha256": "bf455b296a21eb94105d4c70593c53b057c95663a3b3fa733871d15759902757",
+  "derived_urdf_sha256": "7bf6fad68f226fbb49767c43cc05406531af180a2817f8b2d163e27c22e4f5a1",
   "source_comparisons": {
     "primary_pcb_v2_pinocchio": "Same primary robot mechanics; omits world/floating_base.",
     "alternative_pcb_v2": "Older body/leg parameters; base mass 10.102kg vs primary12.102kg. Supplies explicit .0875m radius/.035m width tire cylinders in frames offset laterally14.5mm.",
@@ -136,7 +138,7 @@
       "id": "detailed_wheel_mesh_unavailable",
       "blocks_export": false,
       "blocks_hardware_certification": true,
-      "detail": "Primary detailed foot collision mesh replaced by alternative remote tire cylinder (radius .0875m, width .035m), translated into the primary foot frame. Original hub cylinder retained."
+      "detail": "Primary detailed foot collision mesh replaced by alternative remote tire cylinder (radius .0875m, width .035m), translated into the primary foot frame. Original hub cylinder retained. Wheel visuals use the local rl_sar CAD meshes; these do not change collision or inertia."
     },
     {
       "id": "total_effort_cap_assumed",

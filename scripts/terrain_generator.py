@@ -85,6 +85,11 @@ class TerrainGenerator:
             self.scene = xml_et.parse(default_scene)
 
         self.root = self.scene.getroot()
+        compiler = self.root.find("compiler")
+        if compiler is None:
+            compiler = xml_et.parse(os.path.join(self.mjcf_dir, f"{robot_name}.xml")).getroot().find("compiler")
+        meshdir = compiler.get("meshdir", compiler.get("assetdir", "")) if compiler is not None else ""
+        self.mesh_dir = os.path.normpath(os.path.join(self.mjcf_dir, meshdir))
         self.worldbody = self.root.find("worldbody")
         self.asset = self.root.find("asset")
         if self.worldbody is None:
@@ -198,9 +203,8 @@ class TerrainGenerator:
                           name="perlin_terrain"):
         try:
             from noise import pnoise2
-        except ImportError:
-            print("Warning: noise library not installed. Install with: pip install noise")
-            return
+        except ImportError as error:
+            raise RuntimeError("Heightfield generation requires the noise package") from error
 
         img_h, img_w = image_size
         terrain = np.zeros((img_h, img_w), dtype=np.uint8)
@@ -221,7 +225,7 @@ class TerrainGenerator:
         hfield = xml_et.SubElement(self.asset, "hfield")
         hfield.attrib["name"] = name
         hfield.attrib["size"] = list_to_str([size[0] / 2.0, size[1] / 2.0, height_scale, negative_height])
-        hfield.attrib["file"] = f"{name}.png"
+        hfield.attrib["file"] = os.path.relpath(img_path, self.mesh_dir)
 
         geo = xml_et.SubElement(self.worldbody, "geom")
         geo.attrib["type"] = "hfield"
@@ -233,28 +237,22 @@ class TerrainGenerator:
                          height_scale=0.02, negative_height=0.1, input_img=None,
                          image_scale=(1.0, 1.0), invert_gray=False, name="image_terrain"):
         if input_img is None or not os.path.isfile(input_img):
-            print(f"Warning: input image not found: {input_img}")
-            return
+            raise FileNotFoundError(f"Heightfield image not found: {input_img}")
 
-        try:
-            import cv2
-            img = cv2.imread(input_img)
-            w = int(img.shape[1] * image_scale[0])
-            h = int(img.shape[0] * image_scale[1])
-            resized = cv2.resize(img, (w, h), interpolation=cv2.INTER_AREA)
-            gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
+        from PIL import Image, ImageOps
+        with Image.open(input_img) as image:
+            width = int(image.width * image_scale[0])
+            height = int(image.height * image_scale[1])
+            gray = image.resize((width, height), Image.Resampling.BOX).convert("L")
             if invert_gray:
-                gray = 255 - gray
+                gray = ImageOps.invert(gray)
             img_path = os.path.join(self.mjcf_dir, f"{name}.png")
-            cv2.imwrite(img_path, gray)
-        except Exception as e:
-            print(f"Warning: failed to process image: {e}")
-            return
+            gray.save(img_path)
 
         hfield = xml_et.SubElement(self.asset, "hfield")
         hfield.attrib["name"] = name
         hfield.attrib["size"] = list_to_str([size[0] / 2.0, size[1] / 2.0, height_scale, negative_height])
-        hfield.attrib["file"] = f"{name}.png"
+        hfield.attrib["file"] = os.path.relpath(img_path, self.mesh_dir)
 
         geo = xml_et.SubElement(self.worldbody, "geom")
         geo.attrib["type"] = "hfield"
@@ -288,7 +286,7 @@ class TerrainGenerator:
         self.add_obstacles(count=20, area=((1.5, 6.0), (-2.5, 2.5)), height_range=(0.05, 0.35))
 
     def generate_perlin_hfield(self):
-        self.add_perlin_hfield(pos=(2.0, 0.0, 0.0), size=(5.0, 4.0), height_scale=0.3, negative_height=0.2,
+        self.add_perlin_hfield(pos=(3.5, 0.0, 0.0), size=(5.0, 4.0), height_scale=0.3, negative_height=0.2,
                                image_size=(512, 512), smooth=80.0, octaves=8, name="generated_perlin")
 
     def generate_image_hfield(self):
@@ -300,18 +298,15 @@ class TerrainGenerator:
             print("Warning: no source image found for image_hfield, falling back to perlin")
             self.generate_perlin_hfield()
             return
-        self.add_image_hfield(pos=(1.5, 0.0, 0.0), size=(3.0, 2.5), input_img=img, name="generated_image")
+        self.add_image_hfield(pos=(2.5, 0.0, 0.0), size=(3.0, 2.5), input_img=img, name="generated_image")
 
     def generate_mixed(self):
         """Mix of stairs, slope, obstacles, and a small perlin field."""
         self.add_stairs(init_pos=(1.0, 2.0, 0.0), yaw=0.0, width=0.2, height=0.12, length=1.5, num=10)
         self.add_slope(pos=(3.0, -1.0, 0.3), size=(2.5, 1.5, 0.08), pitch=-0.4, yaw=0.2)
         self.add_obstacles(count=12, area=((2.5, 5.5), (-2.0, 1.0)), height_range=(0.05, 0.25))
-        try:
-            self.add_perlin_hfield(pos=(-1.0, 0.0, 0.0), size=(3.0, 3.0), height_scale=0.2, negative_height=0.15,
-                                   image_size=(256, 256), smooth=100.0, name="mixed_perlin")
-        except Exception:
-            pass
+        self.add_perlin_hfield(pos=(-2.5, 0.0, 0.0), size=(3.0, 3.0), height_scale=0.2, negative_height=0.15,
+                               image_size=(256, 256), smooth=100.0, name="mixed_perlin")
 
     def generate_extreme(self):
         """Large-scale mixed terrain for stress testing."""
@@ -336,14 +331,11 @@ class TerrainGenerator:
                               box_size_rand=(0.08, 0.08, 0.08), box_euler_rand=(0.2, 0.2, 0.2),
                               separation_rand=(0.08, 0.08))
         # Large Perlin fields
-        try:
-            self.add_perlin_hfield(pos=(0.0, -6.0, 0.0), size=(8.0, 6.0), height_scale=0.4, negative_height=0.3,
-                                   image_size=(512, 512), smooth=80.0, octaves=8, name="extreme_perlin1")
-            self.add_perlin_hfield(pos=(8.0, 2.0, 0.0), size=(6.0, 6.0), height_scale=0.5, negative_height=0.4,
-                                   image_size=(512, 512), smooth=50.0, octaves=10, persistence=0.6,
-                                   lacunarity=2.2, name="extreme_perlin2")
-        except Exception:
-            pass
+        self.add_perlin_hfield(pos=(0.0, -6.0, 0.0), size=(8.0, 6.0), height_scale=0.4, negative_height=0.3,
+                               image_size=(512, 512), smooth=80.0, octaves=8, name="extreme_perlin1")
+        self.add_perlin_hfield(pos=(8.0, 2.0, 0.0), size=(6.0, 6.0), height_scale=0.5, negative_height=0.4,
+                               image_size=(512, 512), smooth=50.0, octaves=10, persistence=0.6,
+                               lacunarity=2.2, name="extreme_perlin2")
 
     # ── Public API ──────────────────────────────────────────────
 

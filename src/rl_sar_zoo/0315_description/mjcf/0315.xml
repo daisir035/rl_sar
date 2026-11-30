@@ -43,6 +43,8 @@
     <material name="metal" rgba=".9 .95 .95 1" />
     <material name="black" rgba="0 0 0 1" />
     <material name="gray" rgba="0.752941 0.752941 0.752941 1" />
+    <material name="wheel_tire" rgba="0.15 0.15 0.15 1" />
+    <material name="wheel_marker" rgba="1 0.8 0 1" />
     <mesh file="Base_link.STL" />
     <mesh file="FR_hip_link.STL" />
     <mesh file="FR_thigh_link.STL" />
@@ -56,6 +58,10 @@
     <mesh file="RL_hip_link.STL" />
     <mesh file="RL_thigh_link.STL" />
     <mesh file="RL_calf_link.STL" />
+    <mesh file="FL_wheel_link.STL" />
+    <mesh file="FR_wheel_link.STL" />
+    <mesh file="RL_wheel_link.STL" />
+    <mesh file="RR_wheel_link.STL" />
   </asset>
   <worldbody>
     <body name="base_link" pos="0 0 0.7" childclass="0315">
@@ -74,8 +80,10 @@
             <body name="FL_wheel" pos="0 0.046297 -0.25" euler="0 0 0">
               <inertial pos="0.000000 0.000960 0.000000" mass="0.420" fullinertia="0.001068390 0.002037382 0.001068397 0.000000000 0.000000005 0.000000000" />
               <joint name="FL_wheel_joint" class="wheel" axis="0 1 0" limited="false" />
+              <geom type="mesh" mesh="FL_wheel_link" material="wheel_tire" pos="0 0.01425 0" class="visual" />
+              <geom type="box" material="wheel_marker" size="0.006 0.0015 0.028" pos="0 0.025394 0.05" class="visual" />
+              <geom type="box" material="wheel_marker" size="0.007 0.015 0.0015" pos="0 -0.0005 0.0845" class="visual" />
               <geom type="cylinder" pos="0 -0.0455 0" euler="1.5708 0 0" class="visual" material="black" size="0.0365 0.03" />
-              <geom type="cylinder" pos="0 -0.0005 0" euler="1.5708 0 0" class="visual" material="black" size="0.0875 0.0175" />
               <geom type="cylinder" pos="0 -0.0455 0" euler="1.5708 0 0" name="FL_wheel_hub_collision" class="collision" size="0.0365 0.03" />
               <geom type="cylinder" pos="0 -0.0005 0" euler="1.5708 0 0" name="FL_wheel_collision" class="foot" size="0.0875 0.0175" />
             </body>
@@ -101,8 +109,10 @@
             <body name="FR_wheel" pos="0 -0.046297 -0.25" euler="0 0 0">
               <inertial pos="0.000000 -0.000960 0.000001" mass="0.420" fullinertia="0.001068399 0.002037382 0.001068388 0.000000000 -0.000000003 0.000000000" />
               <joint name="FR_wheel_joint" class="wheel" axis="0 1 0" limited="false" />
+              <geom type="mesh" mesh="FR_wheel_link" material="wheel_tire" pos="0 -0.01425 0" class="visual" />
+              <geom type="box" material="wheel_marker" size="0.006 0.0015 0.028" pos="0 -0.025394 0.05" class="visual" />
+              <geom type="box" material="wheel_marker" size="0.007 0.015 0.0015" pos="0 0.0005 0.0845" class="visual" />
               <geom type="cylinder" pos="0 0.0455 0" euler="1.5708 0 0" class="visual" material="black" size="0.0365 0.03" />
-              <geom type="cylinder" pos="0 0.0005 0" euler="1.5708 0 0" class="visual" material="black" size="0.0875 0.0175" />
               <geom type="cylinder" pos="0 0.0455 0" euler="1.5708 0 0" name="FR_wheel_hub_collision" class="collision" size="0.0365 0.03" />
               <geom type="cylinder" pos="0 0.0005 0" euler="1.5708 0 0" name="FR_wheel_collision" class="foot" size="0.0875 0.0175" />
             </body>
@@ -128,8 +138,10 @@
             <body name="RL_wheel" pos="0 0.046297 -0.25" euler="0 0 0">
               <inertial pos="0.000000 0.000960 0.000000" mass="0.420" fullinertia="0.001068388 0.002037382 0.001068399 0.000000000 0.000000003 0.000000000" />
               <joint name="RL_wheel_joint" class="wheel" axis="0 1 0" limited="false" />
+              <geom type="mesh" mesh="RL_wheel_link" material="wheel_tire" pos="0 0.01425 0" class="visual" />
+              <geom type="box" material="wheel_marker" size="0.006 0.0015 0.028" pos="0 0.025394 0.05" class="visual" />
+              <geom type="box" material="wheel_marker" size="0.007 0.015 0.0015" pos="0 -0.0005 0.0845" class="visual" />
               <geom type="cylinder" pos="0 -0.0455 0" euler="1.5708 0 0" class="visual" material="black" size="0.0365 0.03" />
-              <geom type="cylinder" pos="0 -0.0005 0" euler="1.5708 0 0" class="visual" material="black" size="0.0875 0.0175" />
               <geom type="cylinder" pos="0 -0.0455 0" euler="1.5708 0 0" name="RL_wheel_hub_collision" class="collision" size="0.0365 0.03" />
               <geom type="cylinder" pos="0 -0.0005 0" euler="1.5708 0 0" name="RL_wheel_collision" class="foot" size="0.0875 0.0175" />
             </body>
@@ -155,8 +167,10 @@
             <body name="RR_wheel" pos="0 -0.046297 -0.25" euler="0 0 0">
               <inertial pos="-0.000001 -0.000960 0.000000" mass="0.420" fullinertia="0.001068388 0.002037382 0.001068399 0.000000000 0.000000001 0.000000000" />
               <joint name="RR_wheel_joint" class="wheel" axis="0 1 0" limited="false" />
+              <geom type="mesh" mesh="RR_wheel_link" material="wheel_tire" pos="0 -0.01425 0" class="visual" />
+              <geom type="box" material="wheel_marker" size="0.006 0.0015 0.028" pos="0 -0.025394 0.05" class="visual" />
+              <geom type="box" material="wheel_marker" size="0.007 0.015 0.0015" pos="0 0.0005 0.0845" class="visual" />
               <geom type="cylinder" pos="0 0.0455 0" euler="1.5708 0 0" class="visual" material="black" size="0.0365 0.03" />
-              <geom type="cylinder" pos="0 0.0005 0" euler="1.5708 0 0" class="visual" material="black" size="0.0875 0.0175" />
               <geom type="cylinder" pos="0 0.0455 0" euler="1.5708 0 0" name="RR_wheel_hub_collision" class="collision" size="0.0365 0.03" />
               <geom type="cylinder" pos="0 0.0005 0" euler="1.5708 0 0" name="RR_wheel_collision" class="foot" size="0.0875 0.0175" />
             </body>

@@ -10,7 +10,7 @@
     <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072" />
     <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8" width="300" height="300" />
     <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2" />
-    <hfield name="mixed_perlin" size="1.5 1.5 0.2 0.15" file="mixed_perlin.png" />
+    <hfield name="mixed_perlin" size="1.5 1.5 0.2 0.15" file="../mjcf/mixed_perlin.png" />
   </asset>
   <worldbody>
     <light pos="0 0 1.5" dir="0 0 -1" directional="true" />
@@ -38,6 +38,6 @@
     <geom pos="4.681815987569262 -1.020377693582494 0.08204439744053994" type="cylinder" size="0.11253303307632644 0.16408879488107989" quat="0.9742589208947574 0.0 0.0 -0.2254319299854897" rgba="0.6 0.55 0.5 1.0" />
     <geom pos="3.666031869068446 -1.1859529046783122 0.10787375091519294" type="cylinder" size="0.14070342476866846 0.21574750183038588" quat="0.9730639883581401 0.0 0.0 0.23053519158807248" rgba="0.6 0.55 0.5 1.0" />
     <geom pos="3.32799754606763 -1.1111794828877528 0.04152669390630025" type="box" size="0.12722447692966574 0.06490367611506292 0.04152669390630025" quat="0.9705136962089691 0.0 0.0 0.2410459820673327" rgba="0.5 0.4 0.35 1.0" />
-    <geom type="hfield" hfield="mixed_perlin" pos="-1.0 0.0 0.0" quat="1.0 0.0 0.0 0.0" />
+    <geom type="hfield" hfield="mixed_perlin" pos="-2.5 0.0 0.0" quat="1.0 0.0 0.0 0.0" />
   </worldbody>
 </mujoco>

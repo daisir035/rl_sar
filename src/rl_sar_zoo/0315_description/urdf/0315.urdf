@@ -174,12 +174,12 @@
       </material>
     </visual>
     <visual name="FL_wheel_collision_visual">
-      <origin xyz="0 -0.0005 0" rpy="1.5708 0 0" />
+      <origin xyz="0 0.01425 0" rpy="0 0 0" />
       <geometry>
-        <cylinder radius="0.0875" length="0.035" />
+        <mesh filename="../meshes/FL_wheel_link.STL" />
       </geometry>
-      <material name="wheel_rubber">
-        <color rgba="0.1 0.1 0.1 1" />
+      <material name="wheel_tire">
+        <color rgba="0.15 0.15 0.15 1" />
       </material>
     </visual>
   </link>
@@ -311,12 +311,12 @@
       </material>
     </visual>
     <visual name="FR_wheel_collision_visual">
-      <origin xyz="0 0.0005 0" rpy="1.5708 0 0" />
+      <origin xyz="0 -0.01425 0" rpy="0 0 0" />
       <geometry>
-        <cylinder radius="0.0875" length="0.035" />
+        <mesh filename="../meshes/FR_wheel_link.STL" />
       </geometry>
-      <material name="wheel_rubber">
-        <color rgba="0.1 0.1 0.1 1" />
+      <material name="wheel_tire">
+        <color rgba="0.15 0.15 0.15 1" />
       </material>
     </visual>
   </link>
@@ -448,12 +448,12 @@
       </material>
     </visual>
     <visual name="RL_wheel_collision_visual">
-      <origin xyz="0 -0.0005 0" rpy="1.5708 0 0" />
+      <origin xyz="0 0.01425 0" rpy="0 0 0" />
       <geometry>
-        <cylinder radius="0.0875" length="0.035" />
+        <mesh filename="../meshes/RL_wheel_link.STL" />
       </geometry>
-      <material name="wheel_rubber">
-        <color rgba="0.1 0.1 0.1 1" />
+      <material name="wheel_tire">
+        <color rgba="0.15 0.15 0.15 1" />
       </material>
     </visual>
   </link>
@@ -585,12 +585,12 @@
       </material>
     </visual>
     <visual name="RR_wheel_collision_visual">
-      <origin xyz="0 0.0005 0" rpy="1.5708 0 0" />
+      <origin xyz="0 -0.01425 0" rpy="0 0 0" />
       <geometry>
-        <cylinder radius="0.0875" length="0.035" />
+        <mesh filename="../meshes/RR_wheel_link.STL" />
       </geometry>
-      <material name="wheel_rubber">
-        <color rgba="0.1 0.1 0.1 1" />
+      <material name="wheel_tire">
+        <color rgba="0.15 0.15 0.15 1" />
       </material>
     </visual>
   </link>
