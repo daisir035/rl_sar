@@ -11,6 +11,20 @@ the vendor's host, not this code. It is a fork of `fan-ziqi/rl_sar` that no long
 robots, ROS, Gazebo and hardware SDKs was removed (tag `archive/upstream-multirobot-20261129`). Code that no build
 target or test reaches is deleted, not kept for later.
 
+## Common operations
+
+```bash
+bash build.sh                                                  # build + every CTest check
+./cmake_build/bin/rl_sim_mujoco 0315 <scene> [basic_walk|dreamwaq]
+./yolo progui                                                  # GUI
+.venv/bin/python scripts/select_model.py <slot> <model>.onnx   # switch the selected model
+./cmake_build/bin/rl_sim_mujoco --validate-model <model>.onnx <slot>
+xvfb-run -a .venv/bin/python src/rl_sar/test/test_v2_runtime.py
+# a new model: in ~/Github/doglab_mjlab, uv run python scripts/import_rlsar.py RUN/<model>.onnx
+```
+
+Scenes are `src/rl_sar_zoo/0315_description/mjcf/<scene>.xml`; start with `unitree_terrain/scene` (flat).
+
 ## Host contract
 
 The policy adapters (`ForwardBasicWalk`, `ForwardDreamWaQ`) and the pose states in `fsm_robot/fsm_0315.hpp`
