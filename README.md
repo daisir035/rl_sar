@@ -18,10 +18,59 @@ bash build.sh
 The standalone build uses the existing local ONNX Runtime and MuJoCo libraries.
 It does not build ROS or hardware executables. In Sim2Sim Pro, select robot
 `0315` and policy `basic_walk` (remote onnx_1) or `dreamwaq` (remote onnx_2).
-Stop the current simulation before starting a different policy.
+Stop the current simulation before starting a different policy or scene.
+Restart an already-open GUI after updating the launcher.
 The initial basic_walk policy preserves the remote graph and weights of
 `policy_20260602_basic_move.onnx` with local ONNX metadata added; provenance is in
 `policy/0315/basic_walk/source.json`.
+
+## Xbox Controls
+
+Connect the controller before starting MuJoCo. The simulator starts in the
+standing pose with stand control active; pressing A first is no longer required.
+X requests RL locomotion after the initial pose settles (an early press is
+remembered). A returns to standing after lying down or entering passive mode.
+B lies down; Y returns to passive damping. The existing RB + D-pad Up
+(RL) and LB + X (passive) shortcuts also work for the local controller.
+Standard browser mappings and Qt's raw Bluetooth Xbox `045e:0b13` layout
+are supported; the remote page displays which mapping is active. Unknown raw
+browser layouts are disabled instead of guessing mode-switch buttons.
+Web commands use a 20 Hz heartbeat. Missing UDP traffic for 500 ms clears
+the remote velocity; malformed or nonfinite packets are rejected. The page
+shows Connected only after an actual UDP acknowledgement.
+The left stick controls forward/backward and lateral velocity; only the right
+stick's horizontal axis controls yaw. The camera starts behind the robot and
+follows its heading. Reload the remote-control page after restarting its bridge
+when updating the web controls.
+
+## Scenes
+
+The launcher checks scene compatibility with the built MuJoCo binary. Invalid
+XML and non-0315 robot models are excluded with a reason in the simulation log.
+The eight bundled usable scenes are:
+
+| Scene | Use |
+|---|---|
+| `unitree_terrain/scene` | Flat ground; start here for model/controller checks |
+| `scene` | Default obstacle and stair course |
+| `scene_mixed_s42` | Mixed terrain with a clear spawn area |
+| `scene_stairs_up_flat_down` | Ascending stairs, platform and descending stairs |
+| `scene_steps_20_to_60cm` | High-step stress test; not a walking acceptance test |
+| `scene_terrain` | Mixed terrain course |
+| `scene_terrain_large` | Larger terrain course |
+| `arenax_playground/terrain` | ArenaX terrain using the canonical 0315 robot |
+
+`external_scenes/compound.xml`, `slope.xml` and `trick.xml` contain saved HTTP
+404 responses, and `humanoid.xml` contains a different robot. These files are
+retained for inspection but are not offered as 0315 scenes. Stop the simulator,
+select a scene in the launcher, then start it again. Native viewer Reload or
+drag-and-drop safely exits with a restart message because the controller needs
+fresh model bindings and state.
+
+Generated heightfield paths resolve relative to the robot compiler's mesh
+folder. Install `requirements-gui.txt` into `.venv` for the GUI, bridge and all
+ten terrain presets. Generation errors are reported instead of silently
+omitting the requested heightfield.
 
 ## Train and Import
 
@@ -29,21 +78,26 @@ Train `0315 / v2_basic_walk` on flat ground in `/home/dell/Github/doglab_mjlab`,
 then optionally finetune its actor with `v2_basic_walk_rough` for mixed terrain.
 Both use this same deployment interface; no per-terrain model switching is required.
 Run `doglab export --run RUN_ID` for the chosen final run.
-Import the resulting ONNX together with its sibling `deployment.json` and
-`validation.json` using `scripts/import_basic_walk.py` or the GUI.
+Import the resulting ONNX using `scripts/import_basic_walk.py` or the GUI.
+The importer checks the selected policy interface and finite inference before
+changing any selected model. Training manifests and model hash allowlists are
+not required. Keep export provenance alongside your training artifacts.
+An existing filename with different contents is rejected; rename the candidate
+to preserve the installed model.
 
 For basic_walk, float32 `input [1,10,55]` to `output [1,16]` with
-`deployment_profile=remote_v2_basic_walk_v1` is required.
+`deployment_profile=remote_v2_basic_walk_v1` is required when profile metadata
+is present. Interface checks also apply to older models without that metadata.
 Checkpoint `.pt`, the old 57-input policy, TITA, and phase-free policies are
 not interchangeable and are rejected. Retrain old checkpoints; do not relabel
 their profile metadata.
 
-DreamWaQ uses the unchanged remote `policy_0913-dwq-795.onnx` and
-`remote_robot_cfg.yaml` snapshot in `policy/0315/dreamwaq/`. Both are checksum
-validated. This profile currently accepts that reference model only; it does
-not accept basic_walk checkpoints or newly trained DreamWaQ weights.
-Use `scripts/import_basic_walk.py --policy dreamwaq MODEL.onnx` to import
-another copy of the same verified model.
+DreamWaQ defaults to `policy_0913-dwq-795.onnx` and uses the pinned
+`remote_robot_cfg.yaml` snapshot in `policy/0315/dreamwaq/`. The configuration
+snapshot is checksum validated. Compatible newly trained models are accepted
+in `dreamwaq`; basic_walk models are rejected
+from these slots. Shape and finite-output checks do not prove that a model
+was trained with matching observation semantics or that it walks well.
 
 Its inputs are float32 `obs [batch,73]` and `obs_history [batch,365]`;
 output is `actions [batch,16]`. Five history frames are oldest-first,
@@ -86,6 +140,8 @@ Interface parity and simulation tests do not certify real-robot performance.
 
 ```bash
 ctest --test-dir cmake_build --output-on-failure
+# Explicit integration check: requires an unused UDP port 9876 and Xvfb.
+xvfb-run -a .venv/bin/python src/rl_sar/test/test_v2_runtime.py
 /home/dell/Github/doglab_mjlab/.venv/bin/python /home/dell/Github/doglab_mjlab/scripts/verify_v2_control.py
 ```
 
