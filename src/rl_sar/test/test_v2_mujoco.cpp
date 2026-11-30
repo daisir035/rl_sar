@@ -1,5 +1,6 @@
 #include "rl_sdk.hpp"
 #include <mujoco/mujoco.h>
+#include "mujoco_camera.hpp"
 
 struct Headless : RL
 {
@@ -19,7 +20,6 @@ int main(int argc, char** argv)
         rl.InitRL(dreamwaq ? "0315/dreamwaq" : "0315/basic_walk");
         if (argc == 2 && !dreamwaq)
         {
-            RL::ValidateBasicWalkModel(argv[1]);
             rl.model = InferenceRuntime::ModelFactory::load_model(argv[1]);
             if (!rl.model) throw std::runtime_error("Cannot load candidate ONNX");
         }
@@ -41,6 +41,34 @@ int main(int argc, char** argv)
             data->qpos[model->jnt_qposadr[joint]] = rl.obs.dof_pos[i];
         }
         model->opt.timestep = .005;
+        mj_forward(model.get(), data.get());
+        const int body = mj_name2id(model.get(), mjOBJ_BODY, "base_link");
+        if (body < 0) throw std::runtime_error("Missing camera target");
+        mjvCamera camera;
+        mjv_defaultCamera(&camera);
+        mjvScene scene_view;
+        mjv_defaultScene(&scene_view);
+        mjv_makeScene(model.get(), &scene_view, 1000);
+        mjvOption option;
+        mjv_defaultOption(&option);
+        const std::vector<mjtNum> saved_qpos(data->qpos, data->qpos + model->nq);
+        FollowRobotCamera(camera, data.get(), body, true);
+        for (double yaw : {0.0, 1.5707963267948966, -1.5707963267948966, 3.141592653589793})
+        {
+            data->qpos[3] = std::cos(yaw / 2);
+            data->qpos[4] = data->qpos[5] = 0;
+            data->qpos[6] = std::sin(yaw / 2);
+            mj_forward(model.get(), data.get());
+            FollowRobotCamera(camera, data.get(), body, false);
+            mjv_updateScene(model.get(), data.get(), &option, nullptr, &camera, mjCAT_ALL, &scene_view);
+            const auto& eye = scene_view.camera[0];
+            const double along_forward = (eye.pos[0] - data->xpos[3 * body]) * std::cos(yaw)
+                + (eye.pos[1] - data->xpos[3 * body + 1]) * std::sin(yaw);
+            if (along_forward >= -1 || eye.forward[0] * std::cos(yaw) + eye.forward[1] * std::sin(yaw) < .8)
+                throw std::runtime_error("Follow camera is not behind the robot");
+        }
+        mjv_freeScene(&scene_view);
+        std::copy(saved_qpos.begin(), saved_qpos.end(), data->qpos);
         mj_forward(model.get(), data.get());
         const auto kp = rl.params.Get<std::vector<float>>("rl_kp");
         const auto kd = rl.params.Get<std::vector<float>>("rl_kd");

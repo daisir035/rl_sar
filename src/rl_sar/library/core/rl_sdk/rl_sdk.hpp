@@ -214,8 +214,7 @@ public:
     void InitOutputs();
     void InitControl();
     void InitRL(std::string robot_config_path);
-    static void ValidateBasicWalkModel(const std::string& model_path);
-    static void ValidateDreamWaQModel(const std::string& model_path);
+    static void ValidateModel(const std::string& path, const std::string& policy);
     void InitDreamWaQConfig();
     std::vector<float> ForwardDreamWaQ();
     std::vector<float> ForwardBasicWalk(double elapsed_seconds);

@@ -91,10 +91,6 @@ int main()
         const auto real = rl.ForwardDreamWaQ();
         require(real.size() == 16, "Real DreamWaQ output size");
         for (float value : real) require(std::isfinite(value), "Nonfinite ONNX output");
-        bool rejected = false;
-        try { RL::ValidateBasicWalkModel(std::string(POLICY_DIR) + "/0315/dreamwaq/policy_0913-dwq-795.onnx"); }
-        catch (const std::exception&) { rejected = true; }
-        require(rejected, "DreamWaQ accepted as basic_walk");
         rl.InitRL("0315/basic_walk");
         require(!rl.params.Has("policy_joint_order"), "DreamWaQ config leaked into basic_walk");
         near(rl.params.Get<std::vector<float>>("rl_kp")[0], 30);

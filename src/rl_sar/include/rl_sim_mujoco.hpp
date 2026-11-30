@@ -14,6 +14,7 @@
 #include "inference_runtime.hpp"
 #include "loop.hpp"
 #include "fsm_all.hpp"
+#include "remote_control.hpp"
 
 #include <csignal>
 #include <vector>
@@ -74,12 +75,14 @@ private:
     void SetCommand(const RobotCommand<float> *command) override;
     void RunModel();
     void RobotControl();
+    bool CheckModelLifetime();
 
     // loop
     std::shared_ptr<LoopFunc> loop_keyboard;
     std::shared_ptr<LoopFunc> loop_joystick;
     std::shared_ptr<LoopFunc> loop_control;
     std::shared_ptr<LoopFunc> loop_plot;
+    std::thread physics_thread;
 
     // plot
     const int plot_size = 100;
@@ -91,6 +94,8 @@ private:
     mjData *mj_data;
     mjModel *mj_model;
     std::string scene_name;
+    int camera_body_id = -1;
+    bool camera_initialized = false;
     bool tita_waiting_for_rl = false;
     bool tita_in_physics_control = false;
     mjtNum tita_control_time = -1;
@@ -102,6 +107,8 @@ private:
     std::unique_ptr<Joystick> sys_js;
     JoystickEvent sys_js_event;
 
+    std::array<int, 8> sys_js_axis_numbers;
+    std::array<int, 11> sys_js_button_numbers;
     Button sys_js_button[20];
     int sys_js_axis[10] = {0};
     bool sys_js_active = false;
@@ -119,11 +126,7 @@ private:
     int udp_socket_fd = -1;
     std::thread udp_thread;
     std::atomic<bool> udp_running{false};
-    std::atomic<bool> udp_commands_received{false};
-    std::atomic<float> udp_cmd_x{0.0f};
-    std::atomic<float> udp_cmd_y{0.0f};
-    std::atomic<float> udp_cmd_yaw{0.0f};
-    std::atomic<int> udp_cmd_state{0}; // 0=none, 1=getup, 2=locomotion, 3=getdown, 4=passive
+    RemoteControl remote_control;
     void StartUdpServer();
     void UdpReceiveLoop();
     std::map<std::string, float> joint_efforts;

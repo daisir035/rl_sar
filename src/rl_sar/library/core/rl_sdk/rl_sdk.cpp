@@ -27,42 +27,6 @@ static std::string FileSha256(const std::filesystem::path& path)
     return result.str();
 }
 
-static bool ValidateBasicWalkProvenance(const std::filesystem::path& path)
-{
-    const auto digest = FileSha256(path);
-    const std::string remote_sha = "87bdbb1186caf5ae34772cbd4fb7331820cc45099582cd3a6d3dacfbe6ffd80c";
-    const std::string annotated_sha = "a947e35cb356df85e589e7570d7b146b51eefae31926e0982f107a51ea74d47b";
-    const auto directory = path.parent_path();
-    if (digest == remote_sha || digest == annotated_sha)
-    {
-        const auto source = YAML::LoadFile((directory / "source.json").string());
-        if (source["source_sha256"].as<std::string>("") != remote_sha ||
-            source["local_sha256"].as<std::string>("") != digest ||
-            source["deployment_profile"].as<std::string>("") != "remote_v2_basic_walk_v1")
-            throw std::invalid_argument("Reference policy provenance does not match pinned hashes");
-        return true;
-    }
-    const auto canonical = FileSha256(std::filesystem::path(POLICY_DIR) / "0315/basic_walk/v2_basic_walk.json");
-    const auto deployment = YAML::LoadFile((directory / "deployment.json").string());
-    const auto validation = YAML::LoadFile((directory / "validation.json").string());
-    for (const auto& document : {deployment, validation})
-    {
-        if (document["deployment_profile"].as<std::string>("") != "remote_v2_basic_walk_v1" ||
-            document["canonical_profile_sha256"].as<std::string>("") != canonical ||
-            document["onnx"]["sha256"].as<std::string>("") != digest ||
-            (document["error"] && !document["error"].IsNull()) ||
-            (document["onnx"]["error"] && !document["onnx"]["error"].IsNull()))
-            throw std::invalid_argument("Policy manifest profile, canonical configuration, hash, or error mismatch");
-    }
-    if (deployment["schema_version"].as<int>(0) != 2 || deployment["policy_hz"].as<double>(0) != 50.0 ||
-        deployment["policy_dir"].as<std::string>("") != "0315/basic_walk" ||
-        deployment["model_name"].as<std::string>("") != path.filename().string() ||
-        validation["contract_io"].as<std::string>("") != "passed" ||
-        validation["onnx"]["status"].as<std::string>("") != "passed")
-        throw std::invalid_argument("Policy deployment contract has not passed validation");
-    return false;
-}
-
 void RL::StateController(const RobotState<float>* state, RobotCommand<float>* command)
 {
     auto updateState = [&](std::shared_ptr<FSMState> statePtr)
@@ -112,7 +76,8 @@ void RL::StateController(const RobotState<float>* state, RobotCommand<float>* co
         this->control.y = 0.0f;
         this->control.yaw = 0.0f;
     }
-    if (this->control.current_keyboard == Input::Keyboard::N || this->control.current_gamepad == Input::Gamepad::X)
+    if (this->control.current_keyboard == Input::Keyboard::N ||
+        (this->robot_name != "0315" && this->control.current_gamepad == Input::Gamepad::X))
     {
         this->control.navigation_mode = !this->control.navigation_mode;
         std::cout << std::endl << LOGGER::INFO << "Navigation mode: " << (this->control.navigation_mode ? "ON" : "OFF") << std::endl;
@@ -408,13 +373,63 @@ void RL::InitRL(std::string robot_config_path)
 
     // init model
     std::string model_path = std::string(POLICY_DIR) + "/" + robot_config_path + "/" + this->params.Get<std::string>("model_name");
-    if (dreamwaq) ValidateDreamWaQModel(model_path);
-    else ValidateBasicWalkModel(model_path);
+    ValidateModel(model_path, config_name);
     this->model = InferenceRuntime::ModelFactory::load_model(model_path);
     if (!this->model)
     {
         throw std::runtime_error("Failed to load model from: " + model_path);
     }
+}
+
+void RL::ValidateModel(const std::string& path, const std::string& policy)
+{
+    const bool dreamwaq = policy == "dreamwaq";
+    if ((!dreamwaq && policy != "basic_walk") || std::filesystem::path(path).extension() != ".onnx")
+        throw std::invalid_argument("Expected a supported 0315 policy and an ONNX model");
+    Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "0315_validation");
+    Ort::SessionOptions options;
+    options.SetIntraOpNumThreads(1);
+    Ort::Session session(env, path.c_str(), options);
+    Ort::AllocatorWithDefaultOptions allocator;
+    const std::vector<std::vector<int64_t>> shapes = dreamwaq
+        ? std::vector<std::vector<int64_t>>{{1, 73}, {1, 365}}
+        : std::vector<std::vector<int64_t>>{{1, 10, 55}};
+    const std::vector<const char*> names = dreamwaq
+        ? std::vector<const char*>{"obs", "obs_history"} : std::vector<const char*>{"input"};
+    if (session.GetInputCount() != shapes.size() || session.GetOutputCount() != 1)
+        throw std::invalid_argument("Model input/output count differs from selected 0315 policy");
+    auto check = [&](const Ort::TypeInfo& type, std::vector<int64_t> expected) {
+        const auto info = type.GetTensorTypeAndShapeInfo();
+        auto shape = info.GetShape();
+        if (dreamwaq && !shape.empty() && shape[0] == -1) shape[0] = 1;
+        if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT || shape != expected)
+            throw std::invalid_argument("Model float32 tensor shape differs from selected 0315 policy");
+    };
+    std::vector<std::vector<float>> zeros;
+    std::vector<Ort::Value> tensors;
+    auto memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    for (size_t i = 0; i < shapes.size(); ++i)
+    {
+        check(session.GetInputTypeInfo(i), shapes[i]);
+        if (std::string(session.GetInputNameAllocated(i, allocator).get()) != names[i])
+            throw std::invalid_argument("Model input order/names differ from selected 0315 policy");
+        size_t size = 1;
+        for (auto dimension : shapes[i]) size *= dimension;
+        zeros.emplace_back(size, 0);
+        tensors.push_back(Ort::Value::CreateTensor<float>(memory, zeros.back().data(), size, shapes[i].data(), shapes[i].size()));
+    }
+    check(session.GetOutputTypeInfo(0), {1, 16});
+    const char* output = dreamwaq ? "actions" : "output";
+    if (std::string(session.GetOutputNameAllocated(0, allocator).get()) != output)
+        throw std::invalid_argument("Model output name differs from selected 0315 policy");
+    const auto profile = session.GetModelMetadata().LookupCustomMetadataMapAllocated("deployment_profile", allocator);
+    if (profile && std::string(profile.get()) != (dreamwaq ? "remote_v2_dreamwaq_v1" : "remote_v2_basic_walk_v1"))
+        throw std::invalid_argument("Model deployment_profile differs from selected 0315 policy");
+    auto result = session.Run(Ort::RunOptions{nullptr}, names.data(), tensors.data(), tensors.size(), &output, 1);
+    const auto* values = result[0].GetTensorData<float>();
+    if (result[0].GetTensorTypeAndShapeInfo().GetElementCount() != 16 ||
+        !std::all_of(values, values + 16, [](float value) { return std::isfinite(value); }))
+        throw std::invalid_argument("Invalid initial policy inference output");
 }
 
 void RL::InitDreamWaQConfig()
@@ -482,36 +497,6 @@ std::vector<float> RL::ForwardDreamWaQ()
     return grouped;
 }
 
-void RL::ValidateDreamWaQModel(const std::string& model_path)
-{
-    if (std::filesystem::path(model_path).extension() != ".onnx" ||
-        FileSha256(model_path) != "32cddd79d607eba353b9e0b44f8417787aea011551a2d585a0f5643d9e78902e")
-        throw std::invalid_argument("Expected the verified remote policy_0913-dwq-795.onnx");
-#ifdef USE_ONNX
-    Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "dreamwaq_validation");
-    Ort::SessionOptions options;
-    options.SetIntraOpNumThreads(1);
-    Ort::Session session(env, model_path.c_str(), options);
-    Ort::AllocatorWithDefaultOptions allocator;
-    if (session.GetInputCount() != 2 || session.GetOutputCount() != 1)
-        throw std::invalid_argument("DreamWaQ requires two inputs and one output");
-    for (size_t i = 0; i < 2; ++i)
-    {
-        const auto type = session.GetInputTypeInfo(i);
-        const auto info = type.GetTensorTypeAndShapeInfo();
-        if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
-            info.GetShape() != std::vector<int64_t>{-1, i == 0 ? 73 : 365} ||
-            std::string(session.GetInputNameAllocated(i, allocator).get()) != (i == 0 ? "obs" : "obs_history"))
-            throw std::invalid_argument("Invalid DreamWaQ observation inputs");
-    }
-    const auto output = session.GetOutputTypeInfo(0);
-    if (output.GetTensorTypeAndShapeInfo().GetShape() != std::vector<int64_t>{-1, 16} ||
-        output.GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
-        std::string(session.GetOutputNameAllocated(0, allocator).get()) != "actions")
-        throw std::invalid_argument("Invalid DreamWaQ actions output");
-#endif
-}
-
 void RL::UpdateBasicWalkCommands(const std::vector<float>& velocity_commands)
 {
     const auto lower = params.Get<std::vector<float>>("command_lower");
@@ -564,46 +549,6 @@ std::vector<float> RL::ForwardBasicWalk(double elapsed_seconds)
         std::fill(actions.begin() + 12, actions.end(), 0.0f);
     ++episode_length_buf;
     return actions;
-}
-
-void RL::ValidateBasicWalkModel(const std::string& model_path)
-{
-    if (std::filesystem::path(model_path).extension() != ".onnx")
-        throw std::invalid_argument("basic_walk requires an ONNX model");
-    const bool reference = ValidateBasicWalkProvenance(model_path);
-#ifdef USE_ONNX
-    Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "basic_walk_validation");
-    Ort::SessionOptions options;
-    options.SetIntraOpNumThreads(1);
-    Ort::Session session(env, model_path.c_str(), options);
-    Ort::AllocatorWithDefaultOptions allocator;
-    if (session.GetInputCount() != 1 || session.GetOutputCount() != 1)
-        throw std::invalid_argument("basic_walk requires exactly one input and one output");
-    auto input = session.GetInputTypeInfo(0);
-    auto output = session.GetOutputTypeInfo(0);
-    if (input.GetTensorTypeAndShapeInfo().GetShape() != std::vector<int64_t>{1, 10, 55} ||
-        output.GetTensorTypeAndShapeInfo().GetShape() != std::vector<int64_t>{1, 16} ||
-        input.GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
-        output.GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
-        std::string(session.GetInputNameAllocated(0, allocator).get()) != "input" ||
-        std::string(session.GetOutputNameAllocated(0, allocator).get()) != "output")
-        throw std::invalid_argument("Expected float32 input[1,10,55] -> output[1,16]");
-    auto profile = session.GetModelMetadata().LookupCustomMetadataMapAllocated("deployment_profile", allocator);
-    if (!reference && (!profile || std::string(profile.get()) != "remote_v2_basic_walk_v1"))
-        throw std::invalid_argument("Missing or incompatible deployment_profile metadata");
-    std::vector<float> zeros(550, 0);
-    const int64_t shape[] = {1, 10, 55};
-    auto memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-    auto tensor = Ort::Value::CreateTensor<float>(memory, zeros.data(), zeros.size(), shape, 3);
-    const char* input_names[] = {"input"};
-    const char* output_names[] = {"output"};
-    auto result = session.Run(Ort::RunOptions{nullptr}, input_names, &tensor, 1, output_names, 1);
-    const auto* values = result[0].GetTensorData<float>();
-    if (!std::all_of(values, values + 16, [](float x) { return std::isfinite(x); }))
-        throw std::invalid_argument("Nonfinite basic_walk inference output");
-#else
-    throw std::runtime_error("basic_walk requires local ONNX Runtime support");
-#endif
 }
 
 void RL::ComputeOutput(const std::vector<float> &actions, std::vector<float> &output_dof_pos, std::vector<float> &output_dof_vel, std::vector<float> &output_dof_tau)

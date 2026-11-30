@@ -54,6 +54,22 @@ int main()
         rl.robot_name = "0315";
         rl.ReadYaml("0315", "base.yaml");
         rl.InitRL("0315/basic_walk");
+        {
+            Harness entry;
+            entry.robot_name = "0315";
+            entry.InitRL("0315/basic_walk");
+            entry.fsm = *FSMManager::GetInstance().CreateFSM("0315", &entry);
+            entry.fsm.RequestStateChange("RLFSMStateGetUp");
+            entry.control.SetGamepad(Input::Gamepad::X);
+            entry.StateController(&entry.robot_state, &entry.robot_command);
+            entry.control = {};
+            auto getting_up = std::dynamic_pointer_cast<fsm_0315_namespace::RLFSMStateGetUp>(entry.fsm.current_state_);
+            require(bool(getting_up), "startup did not enter get-up");
+            getting_up->percent_getup = 1;
+            entry.StateController(&entry.robot_state, &entry.robot_command);
+            entry.StateController(&entry.robot_state, &entry.robot_command);
+            require(entry.rl_init_done, "RL press on the get-up entry tick was lost");
+        }
         RobotState<float> pose_state;
         RobotCommand<float> pose_command;
         pose_state.motor_state.resize(16);
@@ -104,6 +120,45 @@ int main()
             near(pose_command.motor_command.kp[i], 0);
             near(pose_command.motor_command.kd[i], 2);
         }
+        // A short RL request during get-up must survive until the pose is ready.
+        for (bool keyboard : {false, true})
+        {
+            stand.Enter();
+            rl.control = {};
+            if (keyboard) rl.control.SetKeyboard(Input::Keyboard::Num1);
+            else rl.control.SetGamepad(Input::Gamepad::X);
+            require(stand.CheckChange() == "RLFSMStateGetUp", "RL bypassed get-up");
+            rl.control = {};
+            stand.percent_getup = 1;
+            require(stand.CheckChange() == "RLFSMStateRLLocomotion", "early RL request was lost");
+        }
+        stand.Enter();
+        rl.control = {};
+        rl.control.SetGamepad(Input::Gamepad::B);
+        stand.CheckChange();
+        rl.control = {};
+        stand.percent_getup = 1;
+        require(stand.CheckChange() == "RLFSMStateGetDown", "early lie-down request was lost");
+        stand.Enter();
+        rl.control.SetGamepad(Input::Gamepad::X);
+        stand.CheckChange();
+        rl.control.SetGamepad(Input::Gamepad::Y);
+        require(stand.CheckChange() == "RLFSMStatePassive", "Y must cancel pending RL");
+        stand.Enter();
+        rl.control = {};
+        stand.percent_getup = 1;
+        require(stand.CheckChange() == "RLFSMStateGetUp", "stale RL request survived re-entry");
+        rl.control.SetGamepad(Input::Gamepad::RB_DPadUp);
+        require(stand.CheckChange() == "RLFSMStateRLLocomotion", "legacy RL shortcut broken");
+        rl.control.SetGamepad(Input::Gamepad::Y);
+        require(lie.CheckChange() == "RLFSMStatePassive", "Y must exit get-down");
+        fsm_0315_namespace::RLFSMStateRLLocomotion locomotion(&rl);
+        require(locomotion.CheckChange() == "RLFSMStatePassive", "Y must exit RL");
+        rl.control = {};
+        rl.control.SetGamepad(Input::Gamepad::X);
+        rl.StateController(&pose_state, &pose_command);
+        require(!rl.control.navigation_mode, "X still toggles navigation on 0315");
+        rl.control = {};
         near(rl.params.Get<std::vector<float>>("rl_kp")[1], 30);
         near(rl.params.Get<std::vector<float>>("rl_kd")[1], 2.5f);
         near(rl.params.Get<std::vector<float>>("rl_kd")[12], .6f);

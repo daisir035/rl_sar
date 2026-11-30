@@ -5,6 +5,10 @@
 
 #include "rl_sim_mujoco.hpp"
 #include "tita_mujoco_control.hpp"
+#include "mujoco_camera.hpp"
+#include "joystick_mapping.hpp"
+#include "mujoco_0315.hpp"
+#include <fcntl.h>
 
 RL_Sim* RL_Sim::instance = nullptr;
 
@@ -83,18 +87,17 @@ RL_Sim::RL_Sim(int argc, char **argv)
     if (this->robot_name == "tita" && this->scene_name == "scene")
         filename = std::string(POLICY_DIR) + "/tita/mjlab/scene.xml";
 
-    // start physics thread
-    std::thread physicsthreadhandle(&PhysicsThread, sim.get(), filename.c_str());
-    physicsthreadhandle.detach();
-
-    while (1)
+    // Compile before starting workers: invalid XML must fail instead of waiting forever for d.
+    m = LoadModel(filename.c_str(), *sim);
+    if (!m) throw std::runtime_error(sim->load_error);
+    try { Validate0315Scene(m, params); }
+    catch (...) { mj_deleteModel(m); m = nullptr; throw; }
+    d = mj_makeData(m);
+    if (!d)
     {
-        if (d)
-        {
-            std::cout << LOGGER::INFO << "[MuJoCo] Data prepared" << std::endl;
-            break;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        mj_deleteModel(m);
+        m = nullptr;
+        throw std::runtime_error("Cannot allocate MuJoCo data");
     }
 
     this->mj_model = m;
@@ -120,19 +123,9 @@ RL_Sim::RL_Sim(int argc, char **argv)
                 break;
             }
         }
-        if (track_body_id >= 0)
-        {
-            cam.type = mjCAMERA_TRACKING;
-            cam.trackbodyid = track_body_id;
-            cam.fixedcamid = -1;
-            cam.distance = 2.5f;
-            cam.azimuth = 135;
-            cam.elevation = -20;
-        }
-        else
-        {
+        camera_body_id = track_body_id;
+        if (camera_body_id < 0)
             std::cout << LOGGER::WARNING << "[MuJoCo] No torso body found for camera tracking" << std::endl;
-        }
     }
     this->SetupSysJoystick("/dev/input/js0", 16); // 16 bits joystick
 
@@ -154,6 +147,8 @@ RL_Sim::RL_Sim(int argc, char **argv)
     this->InitJointNum(this->params.Get<int>("num_of_dofs"));
     this->InitOutputs();
     this->InitControl();
+    // Enter on the first control tick, after StateController attaches state/command pointers.
+    this->fsm.RequestStateChange("RLFSMStateGetUp");
 
     if (this->robot_name == "tita" && this->mj_model)
     {
@@ -206,16 +201,16 @@ RL_Sim::RL_Sim(int argc, char **argv)
 
     std::cout << LOGGER::INFO << "RL_Sim start" << std::endl;
 
+    physics_thread = std::thread([this, filename]() {
+        sim->Load(m, d, filename.c_str());
+        PhysicsLoop(*sim);
+    });
     // start simulation UI loop (blocking call)
     sim->RenderLoop();
 }
 
 RL_Sim::~RL_Sim()
 {
-    // Clear static instance pointer
-    instance = nullptr;
-    mjcb_control = nullptr;
-
     // Shutdown UDP server
     udp_running.store(false);
     if (udp_socket_fd >= 0)
@@ -235,6 +230,14 @@ RL_Sim::~RL_Sim()
 #ifdef PLOT
     this->loop_plot->shutdown();
 #endif
+    sim->exitrequest.store(1);
+    if (physics_thread.joinable()) physics_thread.join();
+    instance = nullptr;
+    mjcb_control = nullptr;
+    mj_deleteData(d);
+    mj_deleteModel(m);
+    d = nullptr;
+    m = nullptr;
     std::cout << LOGGER::INFO << "RL_Sim exit" << std::endl;
 }
 
@@ -287,31 +290,37 @@ void RL_Sim::SetCommand(const RobotCommand<float> *command)
     }
 }
 
+bool RL_Sim::CheckModelLifetime()
+{
+    if (mj_model == m && mj_data == d) return true;
+    // shortcut: native reload needs a full controller rebind; exit until that lifecycle is supported.
+    if (!sim->exitrequest.exchange(1))
+        std::cerr << LOGGER::ERROR << "Scene changed; restart the simulator" << std::endl;
+    return false;
+}
+
 void RL_Sim::RobotControl()
 {
     // Lock the sim mutex once for the entire control cycle to prevent race conditions
     const std::lock_guard<std::recursive_mutex> lock(sim->mtx);
 
+    if (!CheckModelLifetime()) return;
+
     if (!tita_waiting_for_rl)
         simulation_running = sim->run != 0;
+
+    // Loading the model resets the view on the render thread; initialize afterward.
+    if (sim->loadrequest == 0 && camera_body_id >= 0)
+    {
+        FollowRobotCamera(sim->cam, mj_data, camera_body_id, !camera_initialized);
+        if (!camera_initialized) sim->camera = 1;
+        camera_initialized = true;
+    }
 
     this->GetState(&this->robot_state);
 
     // Apply UDP remote control commands BEFORE StateController
-    float ux = this->udp_cmd_x.load();
-    float uy = this->udp_cmd_y.load();
-    float uyaw = this->udp_cmd_yaw.load();
-    // UDP non-zero overrides everything; UDP zero only applies if joystick is not active
-    // (avoids getting stuck when releasing the on-screen joystick)
-    if (udp_commands_received.load() &&
-        (ux != 0.0f || uy != 0.0f || uyaw != 0.0f || !this->sys_js_active))
-    {
-        this->control.x = ux;
-        this->control.y = uy;
-        this->control.yaw = uyaw;
-    }
-
-    int ustate = this->udp_cmd_state.exchange(0);
+    const int ustate = remote_control.Apply(control, sys_js_active);
     switch (ustate)
     {
         case 1: this->control.SetKeyboard(Input::Keyboard::Num0); break;
@@ -335,6 +344,8 @@ void RL_Sim::RobotControl()
     {
         policy_epoch = mj_data->time;
         next_policy_time = policy_epoch + params.Get<double>("dt") * params.Get<int>("decimation");
+        FollowRobotCamera(sim->cam, mj_data, camera_body_id, true);
+        if (camera_body_id >= 0) sim->camera = 1;
     }
     if (rl_init_done && simulation_running && mj_data->time + 1e-9 >= next_policy_time)
     {
@@ -407,7 +418,7 @@ void RL_Sim::RobotControl()
 void RL_Sim::TitaPhysicsControl(const mjModel* model, mjData* data)
 {
     auto* self = instance;
-    if (!self || self->mj_model != model || self->mj_data != data || !self->sim->run ||
+    if (!self || !self->CheckModelLifetime() || self->mj_model != model || self->mj_data != data || !self->sim->run ||
         self->tita_waiting_for_rl || self->tita_in_physics_control ||
         (self->tita_control_time >= 0 && data->time - self->tita_control_time + 1e-9 < self->params.Get<double>("dt")))
         return;
@@ -427,6 +438,11 @@ void RL_Sim::SetupSysJoystick(const std::string& device, int bits)
         // exit(1);
     }
 
+    const int mapping_fd = open(device.c_str(), O_RDONLY | O_NONBLOCK);
+    const auto mapping = ReadGamepadMapping(mapping_fd);
+    sys_js_axis_numbers = mapping.axes;
+    sys_js_button_numbers = mapping.buttons;
+    if (mapping_fd >= 0) close(mapping_fd);
     this->sys_js_max_value = (1 << (bits - 1));
 }
 
@@ -450,18 +466,25 @@ void RL_Sim::GetSysJoystick()
     {
         if (this->sys_js_event.isButton())
         {
-            this->sys_js_button[this->sys_js_event.number].update(this->sys_js_event.value);
+            const auto found = std::find(sys_js_button_numbers.begin(), sys_js_button_numbers.end(), sys_js_event.number);
+            if (found == sys_js_button_numbers.end()) continue;
+            auto& button = sys_js_button[found - sys_js_button_numbers.begin()];
+            if (sys_js_event.isInitialState()) button.pressed = sys_js_event.value;
+            else button.update(sys_js_event.value);
         }
         else if (this->sys_js_event.isAxis())
         {
+            const auto found = std::find(sys_js_axis_numbers.begin(), sys_js_axis_numbers.end(), sys_js_event.number);
+            if (found == sys_js_axis_numbers.end()) continue;
+            const size_t axis = found - sys_js_axis_numbers.begin();
             double normalized = double(this->sys_js_event.value) / this->sys_js_max_value;
             if (std::abs(normalized) < this->axis_deadzone)
             {
-                this->sys_js_axis[this->sys_js_event.number] = 0;
+                this->sys_js_axis[axis] = 0;
             }
             else
             {
-                this->sys_js_axis[this->sys_js_event.number] = this->sys_js_event.value;
+                this->sys_js_axis[axis] = this->sys_js_event.value;
             }
         }
     }
@@ -476,8 +499,8 @@ void RL_Sim::GetSysJoystick()
     if (this->sys_js_button[10].on_press) this->control.SetGamepad(Input::Gamepad::RStick);
     if (this->sys_js_axis[7] < 0) this->control.SetGamepad(Input::Gamepad::DPadUp);
     if (this->sys_js_axis[7] > 0) this->control.SetGamepad(Input::Gamepad::DPadDown);
-    if (this->sys_js_axis[6] > 0) this->control.SetGamepad(Input::Gamepad::DPadLeft);
-    if (this->sys_js_axis[6] < 0) this->control.SetGamepad(Input::Gamepad::DPadRight);
+    if (this->sys_js_axis[6] < 0) this->control.SetGamepad(Input::Gamepad::DPadLeft);
+    if (this->sys_js_axis[6] > 0) this->control.SetGamepad(Input::Gamepad::DPadRight);
     if (this->sys_js_button[4].pressed && this->sys_js_button[0].on_press) this->control.SetGamepad(Input::Gamepad::LB_A);
     if (this->sys_js_button[4].pressed && this->sys_js_button[1].on_press) this->control.SetGamepad(Input::Gamepad::LB_B);
     if (this->sys_js_button[4].pressed && this->sys_js_button[2].on_press) this->control.SetGamepad(Input::Gamepad::LB_X);
@@ -502,7 +525,8 @@ void RL_Sim::GetSysJoystick()
 
     float ly = -float(this->sys_js_axis[1]) / float(this->sys_js_max_value);
     float lx = -float(this->sys_js_axis[0]) / float(this->sys_js_max_value);
-    float rx = -float(this->sys_js_axis[3]) / float(this->sys_js_max_value);
+    // Axis slots are normalized from the driver-reported ABS codes.
+    float rx = -float(this->sys_js_axis[2]) / float(this->sys_js_max_value);
 
     const auto command = Control::JoystickCommand(ly, lx, rx, this->robot_name == "tita");
     bool has_input = (command[0] != 0.0f || command[1] != 0.0f || command[2] != 0.0f);
@@ -565,7 +589,7 @@ void RL_Sim::RunModel()
 
 std::vector<float> RL_Sim::Forward()
 {
-    if (config_name == "dreamwaq") return ForwardDreamWaQ();
+    if (params.Get<std::string>("deployment_profile") == "remote_v2_dreamwaq_v1") return ForwardDreamWaQ();
     return ForwardBasicWalk(mj_data->time - policy_epoch);
 }
 
@@ -636,50 +660,13 @@ void RL_Sim::UdpReceiveLoop()
         if (len > 0)
         {
             buffer[len] = '\0';
-            std::string msg(buffer);
-
-            float x = 0.0f, y = 0.0f, yaw = 0.0f;
-            std::string state_str;
-
-            size_t pos = 0;
-            while (pos < msg.length())
+            bool accepted;
             {
-                size_t eq = msg.find('=', pos);
-                if (eq == std::string::npos) break;
-                size_t amp = msg.find('&', eq);
-                if (amp == std::string::npos) amp = msg.length();
-
-                std::string key = msg.substr(pos, eq - pos);
-                std::string value = msg.substr(eq + 1, amp - eq - 1);
-
-                try
-                {
-                    if (key == "x") x = std::stof(value);
-                    else if (key == "y") y = std::stof(value);
-                    else if (key == "yaw") yaw = std::stof(value);
-                    else if (key == "state") state_str = value;
-                }
-                catch (...)
-                {
-                    // ignore parse errors
-                }
-
-                pos = amp + 1;
+                const std::lock_guard<std::recursive_mutex> lock(sim->mtx);
+                accepted = remote_control.Receive(std::string(buffer, len));
             }
-
-            udp_cmd_x.store(x);
-            udp_cmd_y.store(y);
-            udp_cmd_yaw.store(yaw);
-            udp_commands_received.store(true);
-
-            if (state_str == "getup") udp_cmd_state.store(1);
-            else if (state_str == "locomotion") udp_cmd_state.store(2);
-            else if (state_str == "getdown") udp_cmd_state.store(3);
-            else if (state_str == "passive") udp_cmd_state.store(4);
-
-            // Send ack back
-            const char* ack = "ok";
-            sendto(udp_socket_fd, ack, 2, 0, (struct sockaddr*)&client_addr, addr_len);
+            const char* ack = accepted ? "ok" : "error";
+            sendto(udp_socket_fd, ack, std::strlen(ack), 0, (struct sockaddr*)&client_addr, addr_len);
         }
         else if (len < 0 && errno != EAGAIN && errno != EINTR)
         {
@@ -702,13 +689,21 @@ int main(int argc, char **argv)
 {
     try
     {
-        if ((argc == 3 || argc == 4) && std::string(argv[1]) == "--validate-model")
+        if (argc == 3 && std::string(argv[1]) == "--validate-scene")
         {
-            const std::string policy = argc == 4 ? argv[3] : "basic_walk";
-            if (policy == "dreamwaq") RL::ValidateDreamWaQModel(argv[2]);
-            else if (policy == "basic_walk") RL::ValidateBasicWalkModel(argv[2]);
-            else throw std::invalid_argument("Unknown V2 policy");
-            std::cout << "Valid V2 " << policy << " ONNX\n";
+            char error[1024]{};
+            std::unique_ptr<mjModel, decltype(&mj_deleteModel)> model(mj_loadXML(argv[2], nullptr, error, sizeof(error)), mj_deleteModel);
+            if (!model) throw std::invalid_argument(error);
+            YamlParams params;
+            params.config_node = YAML::LoadFile(std::string(POLICY_DIR) + "/0315/base.yaml")["0315"];
+            Validate0315Scene(model.get(), params);
+            std::cout << "0315 scene layout passed" << std::endl;
+            return 0;
+        }
+        if (argc == 4 && std::string(argv[1]) == "--validate-model")
+        {
+            RL::ValidateModel(argv[2], argv[3]);
+            std::cout << "0315 policy interface and finite inference passed" << std::endl;
             return 0;
         }
         signal(SIGINT, signalHandler);
