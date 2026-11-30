@@ -22,7 +22,7 @@ Stop the current simulation before starting a different policy or scene.
 Restart an already-open GUI after updating the launcher.
 The initial basic_walk policy preserves the remote graph and weights of
 `policy_20260602_basic_move.onnx` with local ONNX metadata added; provenance is in
-`policy/0315/basic_walk/source.json`.
+`policy/0315/basic_walk/policy_20260602_basic_move.onnx.source.json`.
 
 ## Xbox Controls
 
