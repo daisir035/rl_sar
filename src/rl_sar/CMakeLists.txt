@@ -78,7 +78,7 @@ endif()
 
 # Use the same isolated runtime as ./yolo progui when it is installed.
 if(EXISTS "${PROJECT_ROOT_DIR}/.venv/bin/python")
-    foreach(check IN ITEMS test_v2_import test_v2_gui test_udp_bridge test_0315_terrain test_policy_records)
+    foreach(check IN ITEMS test_select_model test_v2_gui test_udp_bridge test_0315_terrain test_policy_records)
         add_test(NAME ${check} COMMAND "${PROJECT_ROOT_DIR}/.venv/bin/python" "${CMAKE_CURRENT_SOURCE_DIR}/test/${check}.py")
     endforeach()
     set_tests_properties(test_v2_gui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
