@@ -1,70 +1,61 @@
-"""Import a V2 ONNX model into a policy directory and select it in config.yaml."""
+"""Select which model of a Policy folder runs: validate it, then set model_name in its config.yaml.
+
+    python scripts/select_model.py basic_walk mjlab_871d4be9_himloco_posture_model_5999.onnx
+
+Only models already in the folder with a Source record can be selected; doglab_mjlab's scripts/import_rlsar.py
+puts them there. The selection is a local change; the committed config.yaml selects the Reference model.
+"""
 
 import argparse
-import filecmp
 import os
-import shutil
+import re
 import subprocess
 import tempfile
 from pathlib import Path
 
-import yaml
-
 ROOT = Path(__file__).resolve().parents[1]
+SLOTS = ("basic_walk", "dreamwaq")
+MODEL_NAME = re.compile(r"^(\s+model_name:\s*).*$", re.MULTILINE)
 
 
-def validate_model(source, policy):
+def validate_model(path, slot):
     binary = ROOT / "cmake_build/bin/rl_sim_mujoco"
     if not binary.is_file():
-        raise ValueError("Build rl_sim_mujoco before selecting or importing a policy")
-    result = subprocess.run([str(binary), "--validate-model", str(source), policy],
+        raise ValueError("Build rl_sim_mujoco (bash build.sh) before selecting a model")
+    result = subprocess.run([str(binary), "--validate-model", str(path), slot],
                             capture_output=True, text=True, timeout=30)
     if result.returncode:
         raise ValueError(result.stderr.strip() or result.stdout.strip() or "Invalid policy interface")
 
 
-def import_model(source, root=ROOT, policy="basic_walk"):
-    if policy not in ("basic_walk", "dreamwaq"):
-        raise ValueError("Policy must be basic_walk or dreamwaq")
-    source = Path(source).resolve()
-    if source.suffix != ".onnx":
-        raise ValueError("Only .onnx models are supported")
-    if not source.is_file():
-        raise FileNotFoundError(source)
-    destination = Path(root) / "policy/0315" / policy
-    if not destination.is_dir():
-        raise ValueError(f"Unknown policy directory: {destination}")
-    config_path = destination / "config.yaml"
-    config = yaml.safe_load(config_path.read_text())
-    config[f"0315/{policy}"]["model_name"] = source.name
-    config_text = yaml.safe_dump(config, sort_keys=False)
-    target = destination / source.name
-    if source != target.resolve():
-        if target.exists() and not filecmp.cmp(source, target, shallow=False):
-            raise FileExistsError(f"Model already exists with different contents; rename the import: {target}")
-        with tempfile.TemporaryDirectory(dir=destination) as staging_directory:
-            candidate = Path(staging_directory) / source.name
-            shutil.copyfile(source, candidate)
-            validate_model(candidate, policy)
-            os.replace(candidate, target)
-    else:
-        validate_model(source, policy)
-    with tempfile.NamedTemporaryFile(mode="w", dir=destination, delete=False) as temporary:
-        temporary.write(config_text)
-        temporary_path = Path(temporary.name)
-    try:
-        os.replace(temporary_path, config_path)
-    finally:
-        temporary_path.unlink(missing_ok=True)
-    return target
+def select_model(slot, model, root=ROOT):
+    if slot not in SLOTS:
+        raise ValueError(f"Slot must be one of {', '.join(SLOTS)}")
+    folder = Path(root) / "policy/0315" / slot
+    path = folder / model
+    if Path(model).name != model or path.suffix != ".onnx":
+        raise ValueError("Give the file name of an .onnx model in the Policy folder")
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    if not path.with_name(model + ".source.json").is_file():
+        raise ValueError(f"{model} has no Source record; import it with doglab_mjlab's scripts/import_rlsar.py")
+    config_path = folder / "config.yaml"
+    config, count = MODEL_NAME.subn(lambda match: match.group(1) + model, config_path.read_text())
+    if count != 1:
+        raise ValueError(f"{config_path} must contain exactly one model_name")
+    validate_model(path, slot)
+    with tempfile.NamedTemporaryFile(mode="w", dir=folder, delete=False) as temporary:
+        temporary.write(config)
+    os.replace(temporary.name, config_path)
+    return path
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("model", type=Path, help="ONNX model to install and select")
-    parser.add_argument("--policy", default="basic_walk", choices=("basic_walk", "dreamwaq"))
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("slot", choices=SLOTS)
+    parser.add_argument("model", help="file name of a model in policy/0315/<slot>/")
     args = parser.parse_args()
-    print(import_model(args.model, policy=args.policy))
+    print(select_model(args.slot, args.model))
 
 
 if __name__ == "__main__":

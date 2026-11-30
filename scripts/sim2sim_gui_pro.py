@@ -23,7 +23,7 @@ import re
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QGroupBox, QComboBox, QPushButton, QTextEdit, QLabel, QStatusBar,
-    QCheckBox, QTabWidget, QSplitter, QSizePolicy, QFileDialog, QMessageBox,
+    QCheckBox, QTabWidget, QSplitter, QSizePolicy, QMessageBox,
     QSpinBox
 )
 from PyQt5.QtCore import Qt, QProcess, QTimer, QUrl
@@ -328,17 +328,6 @@ class Sim2SimGUIPro(QMainWindow):
         self.model_combo = QComboBox()
         self.model_combo.currentTextChanged.connect(self._on_model_changed)
         row_pol.addWidget(self.model_combo, 1)
-
-        self.btn_browse = QPushButton("Browse...")
-        self.btn_browse.setToolTip("Select model file from any location")
-        self.btn_browse.clicked.connect(self._browse_model)
-        row_pol.addWidget(self.btn_browse)
-
-        self.btn_convert = QPushButton("Convert")
-        self.btn_convert.setToolTip("Convert training checkpoint to TorchScript")
-        self.btn_convert.clicked.connect(self._convert_current_checkpoint)
-        self.btn_convert.setEnabled(False)
-        row_pol.addWidget(self.btn_convert)
         sl.addLayout(row_pol)
 
         # Info
@@ -539,42 +528,19 @@ class Sim2SimGUIPro(QMainWindow):
         self._update_model_status()
 
     def _update_model_status(self):
-        self.btn_convert.setEnabled(False)
-        self.btn_convert.hide()
         model = self.model_combo.currentText()
         self.lbl_model_status.setText(f"Model: {model}" if model else "Model: (none)")
-
-    def _browse_model(self):
-        file_path, _ = QFileDialog.getOpenFileName(
-            self, f"Import V2 {self.policy_combo.currentText()}", "", "ONNX (*.onnx)"
-        )
-        if not file_path:
-            return
-        try:
-            from import_basic_walk import import_model
-            policy = self.policy_combo.currentText()
-            target = import_model(file_path, policy=policy)
-            self.populate_models("0315", policy)
-            self.model_combo.setCurrentText(target.name)
-        except Exception as error:
-            self.sim_log.append_log_colored(f"Import rejected: {error}\n", QColor(241, 76, 76))
-
-    def _convert_current_checkpoint(self):
-        self.sim_log.append_log_colored(
-            "Use an exported V2 basic_walk ONNX. Checkpoint conversion is unsupported.\n",
-            QColor(241, 76, 76),
-        )
 
     def _apply_model_selection(self):
         policy = self.policy_combo.currentText()
         if self.robot_combo.currentText() != "0315" or policy not in ("basic_walk", "dreamwaq"):
             return False
         try:
-            from import_basic_walk import import_model
+            from select_model import select_model
             model = self.model_combo.currentText()
-            if not model or os.path.basename(model) != model:
+            if not model:
                 return False
-            import_model(os.path.join(PROJECT_ROOT, "policy", "0315", policy, model), policy=policy)
+            select_model(policy, model, root=PROJECT_ROOT)
             return True
         except Exception as error:
             self.sim_log.append_log_colored(f"Model rejected: {error}\n", QColor(241, 76, 76))

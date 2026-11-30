@@ -81,18 +81,24 @@ folder. Install `requirements-gui.txt` into `.venv` for the GUI, bridge and all
 ten terrain presets. Generation errors are reported instead of silently
 omitting the requested heightfield.
 
-## Train and Import
+## Policy Folders and Models
 
-Train `0315 / v2_basic_walk` on flat ground in `/home/dell/Github/doglab_mjlab`,
-then optionally finetune its actor with `v2_basic_walk_rough` for mixed terrain.
-Both use this same deployment interface; no per-terrain model switching is required.
-Run `doglab export --run RUN_ID` for the chosen final run.
-Import the resulting ONNX using `scripts/import_basic_walk.py` or the GUI.
-The importer checks the selected policy interface and finite inference before
-changing any selected model. Training manifests and model hash allowlists are
-not required. Keep export provenance alongside your training artifacts.
-An existing filename with different contents is rejected; rename the candidate
-to preserve the installed model.
+Each Slot has one Policy folder, `policy/0315/basic_walk/` (0x51) and
+`policy/0315/dreamwaq/` (0x52). Every model in it is tracked by git with a
+Source record `<model>.source.json` naming its Run or vendor copy and its hash;
+`test_policy_records.py` checks this. Train and export in
+`/home/dell/Github/doglab_mjlab`, then copy a model in with its record:
+
+```bash
+# in doglab_mjlab
+python scripts/import_rlsar.py logs/artifacts/0315/<task>/<run>/<model>.onnx --select
+```
+
+To run another model already in a folder, select it in the GUI or with
+`.venv/bin/python scripts/select_model.py basic_walk <model>.onnx`. Selection
+validates the policy interface and finite inference, then changes only
+`model_name`; it is a local change, and the committed `config.yaml` keeps the
+Reference model selected.
 
 For basic_walk, float32 `input [1,10,55]` to `output [1,16]` with
 `deployment_profile=remote_v2_basic_walk_v1` is required when profile metadata
@@ -151,7 +157,7 @@ Interface parity and simulation tests do not certify real-robot performance.
 ctest --test-dir cmake_build --output-on-failure
 # Explicit integration check: requires an unused UDP port 9876 and Xvfb.
 xvfb-run -a .venv/bin/python src/rl_sar/test/test_v2_runtime.py
-/home/dell/Github/doglab_mjlab/.venv/bin/python /home/dell/Github/doglab_mjlab/scripts/verify_v2_control.py
+/home/dell/Github/doglab_mjlab/.venv/bin/python /home/dell/Github/doglab_mjlab/scripts/basic_walk_verify_control.py
 ```
 
 No remote files, configuration, packages or controller processes are changed by

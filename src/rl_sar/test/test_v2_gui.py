@@ -26,10 +26,9 @@ with tempfile.TemporaryDirectory() as directory:
     assert [window.policy_combo.itemText(i) for i in range(window.policy_combo.count())] == ['basic_walk', 'dreamwaq']
     assert window.model_combo.currentText() == 'walk.onnx'
     assert window.model_combo.count() == 1
-    assert not window.btn_convert.isEnabled()
     window.policy_combo.setCurrentText('dreamwaq')
     assert window.model_combo.currentText() == 'dream.onnx'
-    with patch('import_basic_walk.import_model', side_effect=ValueError('incompatible')):
+    with patch('select_model.select_model', side_effect=ValueError('incompatible')):
         assert not window._apply_model_selection()
 
     (root / 'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.16)\nproject(clean_test NONE)\nset_property(DIRECTORY APPEND PROPERTY ADDITIONAL_CLEAN_FILES "${CMAKE_BINARY_DIR}/marker")\n')
