@@ -1,0 +1,15 @@
+{
+  "model": "mjlab_699c9ecc_himloco_model_5999.onnx",
+  "run_id": "20261117T032852-699c9ecc",
+  "run_directory": "/home/dell/Github/doglab_mjlab/logs/artifacts/0315/v2_basic_walk_himloco/20261117T032852-699c9ecc",
+  "checkpoint": "model_5999.pt",
+  "checkpoint_sha256": "5a6ba55551cd0c9c63293389da3c67863c9603cfaa6a64c8a1351e477fae0475",
+  "source_commit": "8a52d8eade1470cea846955f19733496546febff",
+  "recipe": "basic_walk_train.py rough --recipe himloco --iterations 6000 --seed 58 (default physics)",
+  "deployment_profile": "remote_v2_basic_walk_v1",
+  "local_sha256": "9d03fb54930d04daea9eba935b7cf6ab9707e8adf76bdaba353441ab88d21fc3",
+  "onnx_check": "actor weights identical to model_5999.pt; rl_sim_mujoco --validate-model passed",
+  "sim_eval": "logs/artifacts/0315/evaluations/20261116-basic-walk/himloco_*.txt",
+  "known_issues": "rear track widens to 0.49-0.53 m and camber 6-7 deg at 1.0-1.3 m/s; 6% falls at 1.3 m/s under measured motors",
+  "hardware": "unverified"
+}

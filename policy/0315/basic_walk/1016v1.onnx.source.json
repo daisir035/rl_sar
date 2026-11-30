@@ -1,0 +1,8 @@
+{
+  "model": "1016v1.onnx",
+  "deployment_profile": "remote_v2_basic_walk_v1",
+  "origin": "The model deployed on the robot's 0x51 slot (docs/host_contract.md in doglab_mjlab); a flat basic_walk run of 2026-10-16 whose run record was not kept.",
+  "local_sha256": "a53cfd577684863360d29e10d8b1b6641419b30861e53a170e4664206a8cf5e7",
+  "reference_copy": "/home/dell/Github/doglab_mjlab/logs/artifacts/0315/reference_models/deployed_basic_walk_1016v1.onnx",
+  "hardware": "deployed"
+}

@@ -1,0 +1,8 @@
+{
+  "model": "policy_0913-dwq-795.onnx",
+  "deployment_profile": "remote_v2_dreamwaq_v1",
+  "origin": "Reference model: the vendor's DreamWaQ model for the 0x52 slot on the dog-v2 robot host, not trained by us.",
+  "local_sha256": "32cddd79d607eba353b9e0b44f8417787aea011551a2d585a0f5643d9e78902e",
+  "reference_copy": "/home/dell/Github/doglab_mjlab/logs/artifacts/0315/reference_models/vendor_policy_0913-dwq-795.onnx",
+  "robot_config": "remote_robot_cfg.yaml is the host's configuration snapshot for this model"
+}

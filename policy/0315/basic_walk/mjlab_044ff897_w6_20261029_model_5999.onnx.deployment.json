@@ -1,0 +1,1338 @@
+{
+  "actor_input_shape": [
+    1,
+    10,
+    55
+  ],
+  "asset_provenance": {
+    "alternative_remote_path": "/home/nvidia/loco_zju/output/arm/loco_rl_deploy/share/locomotion/model/pcb_v2.urdf",
+    "derived_urdf_sha256": "bf455b296a21eb94105d4c70593c53b057c95663a3b3fa733871d15759902757",
+    "export_ready": true,
+    "hardware_verified": false,
+    "interpretation": "derived_v2_16dof",
+    "limitations": [
+      {
+        "blocks_export": false,
+        "blocks_hardware_certification": false,
+        "detail": "User confirmed the local 16-DOF conversion is intentional. Preserve its wheel names and axes, with primary foot origins/inertials and unlimited continuous rotation. Remote kinematic URDFs fix the foot joints; no strict byte/model equivalence is claimed.",
+        "id": "intentional_local_wheel_conversion"
+      },
+      {
+        "blocks_export": false,
+        "blocks_hardware_certification": true,
+        "detail": "Primary detailed foot collision mesh replaced by alternative remote tire cylinder (radius .0875m, width .035m), translated into the primary foot frame. Original hub cylinder retained.",
+        "id": "detailed_wheel_mesh_unavailable"
+      },
+      {
+        "blocks_export": false,
+        "blocks_hardware_certification": true,
+        "detail": "Declared feedforward bounds 45/24Nm are used as simulation total effort caps, not verified firmware total PD torque limits.",
+        "id": "total_effort_cap_assumed"
+      },
+      {
+        "blocks_export": false,
+        "blocks_hardware_certification": true,
+        "detail": "Existing MJCF contact materials, exclusions, damping, frictionloss and armature retained as simulation assumptions; absent from primary URDF.",
+        "id": "contact_and_passive_dynamics_uncalibrated"
+      },
+      {
+        "blocks_export": false,
+        "blocks_hardware_certification": true,
+        "detail": "Existing local base/leg visual meshes retained; they do not define collision or inertial properties.",
+        "id": "body_visual_mesh_provenance_unverified"
+      }
+    ],
+    "limits": {
+      "declared_velocity_rad_s": {
+        "legs": 20.6,
+        "wheels": 34
+      },
+      "effort_nm": {
+        "legs": 45,
+        "wheels": 24
+      },
+      "effort_source": "robot_cfg.yaml:hardwareCfg.motorCmdLimit.ffTorque",
+      "firmware_total_pd_torque_verified": false,
+      "physical_speed_limit_enforced": false
+    },
+    "primary_remote_path": "/share/locomotion/v2/config/pcb_v2.urdf",
+    "schema_version": 1,
+    "sim_joint_order": [
+      "FL_hip_joint",
+      "FL_thigh_joint",
+      "FL_calf_joint",
+      "FL_wheel_joint",
+      "FR_hip_joint",
+      "FR_thigh_joint",
+      "FR_calf_joint",
+      "FR_wheel_joint",
+      "RL_hip_joint",
+      "RL_thigh_joint",
+      "RL_calf_joint",
+      "RL_wheel_joint",
+      "RR_hip_joint",
+      "RR_thigh_joint",
+      "RR_calf_joint",
+      "RR_wheel_joint"
+    ],
+    "source_comparisons": {
+      "alternative_pcb_v2": "Older body/leg parameters; base mass 10.102kg vs primary12.102kg. Supplies explicit .0875m radius/.035m width tire cylinders in frames offset laterally14.5mm.",
+      "alternative_pcb_v2_pinocchio": "Differs from alternative pcb_v2 only in base mass12.102kg. Also fixes all four feet.",
+      "primary_pcb_v2_pinocchio": "Same primary robot mechanics; omits world/floating_base.",
+      "topsun_dog": "Only base/lidar/top-IMU/front-camera frames; no robot inertials, leg joints or wheel geometry."
+    },
+    "sources": {
+      "alternative_pcb_v2.urdf.original": {
+        "sha256": "87489fa117a5ffd42380dddaba6aafe2d4f2107b1f48ae8b8f22e050e9a16822"
+      },
+      "alternative_pcb_v2_pinocchio.urdf.original": {
+        "sha256": "c61cdd9a24d071a08728f11e059a1182fe22dce333505fc8fd9727372597e599"
+      },
+      "local_wheel_conversion.urdf.original": {
+        "sha256": "3a7a5c4108c28ae2eb8faaf2d925e7d150810aa8d4f76746308418120b9390ca"
+      },
+      "pcb_v2.urdf.original": {
+        "sha256": "0dfc99afe06cadb806c94a9014c47878e56c8a1a43c2a6c01e741b9c8b51d941"
+      },
+      "primary_pcb_v2_pinocchio.urdf.original": {
+        "sha256": "605a8954355c8968c9957b3e3425267b635c36810d5983fc57f9d650a170ab22"
+      },
+      "robot_cfg.yaml.original": {
+        "sha256": "4e53173a9c6892216949fb1f5aaadaf371da078b268ff01b884f9d424db0bf8d"
+      },
+      "topsun_dog.urdf.original": {
+        "sha256": "d258f06cd1fd07278810c5e9b055cb2de3ee356f86c1c41b24f8ef902f3ae699"
+      }
+    },
+    "strict_remote_equivalence": false,
+    "wheel_geometry": {
+      "FL": {
+        "origin": [
+          0.0,
+          0.046297,
+          -0.25
+        ],
+        "radius": 0.0875,
+        "tire_origin": [
+          0.0,
+          -0.0005,
+          0.0
+        ],
+        "width": 0.035
+      },
+      "FR": {
+        "origin": [
+          0.0,
+          -0.046297,
+          -0.25
+        ],
+        "radius": 0.0875,
+        "tire_origin": [
+          0.0,
+          0.0005,
+          0.0
+        ],
+        "width": 0.035
+      },
+      "RL": {
+        "origin": [
+          0.0,
+          0.046297,
+          -0.25
+        ],
+        "radius": 0.0875,
+        "tire_origin": [
+          0.0,
+          -0.0005,
+          0.0
+        ],
+        "width": 0.035
+      },
+      "RR": {
+        "origin": [
+          0.0,
+          -0.046297,
+          -0.25
+        ],
+        "radius": 0.0875,
+        "tire_origin": [
+          0.0,
+          0.0005,
+          0.0
+        ],
+        "width": 0.035
+      }
+    }
+  },
+  "asset_provenance_sha256": "4b7e8d1f2ab46ddd3222c17a72253125c1de43aecf94f78714b165eb1c16ae9a",
+  "assets": {
+    "files": [
+      {
+        "path": "__init__.py",
+        "sha256": "85f38be55a2c7b23bd8d5fc84fb60d3f3442c8637ce27753795cadca98e62fa9"
+      },
+      {
+        "path": "data/0315/0315_mjcf/0315.xml",
+        "sha256": "2378391616566cacb5c9c72577fa1980e779051cb062a854085920c8aa6149e5"
+      },
+      {
+        "path": "data/0315/0315_mjcf/V2_ALIGNMENT.md",
+        "sha256": "3b6e2bbce9c31792f956eee760143f59a121b597d157395241180b18436910d3"
+      },
+      {
+        "path": "data/0315/0315_mjcf/build_v2.py",
+        "sha256": "d87a3e27669ba4939f043937dfb41dd53bfd098c6154073b0d6e9c5746564598"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/Base_link.STL",
+        "sha256": "3adfa8c1ff038ee36c2cc5b8c46054c4c14e29424500896824e3ced3fbd22122"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/FL_calf_link.STL",
+        "sha256": "af8f9931793965daa8b9907368f97371f8be5a62859077dce008b7627cf5922d"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/FL_hip_link.STL",
+        "sha256": "a1a8da04b663d1456aa2c61ad8bd63d6b628653ae03d713eb5e7cd8226a25e0e"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/FL_thigh_link.STL",
+        "sha256": "da4f9789e8310ea2640f45cae634806fb335051011a7107f03dfe7ac49650594"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/FR_calf_link.STL",
+        "sha256": "090a2428744d80867c3d68fe7d541d3045385b0c7606e3ca0bac0a8d85a0bd4b"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/FR_hip_link.STL",
+        "sha256": "bec01ee541a984f02c8daf58339f40449c9a08466c3bd3a573f465965dab960c"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/FR_thigh_link.STL",
+        "sha256": "ca914a6e79f01f67829c55bd2789767690b0d6d0d4284a1911496f47cf810432"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/RL_calf_link.STL",
+        "sha256": "4865a45eead27983784ae644b64ef6fc25c6bc0196889a47012534e6bc583722"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/RL_hip_link.STL",
+        "sha256": "e8ef4fff469ef11f1fbb4a64ad5d6152da4c7ddbda76d63d4f84bb6f46b6b3d9"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/RL_thigh_link.STL",
+        "sha256": "4d3b29f5f96c279c26b4bd6df2818906c4d3ea75a58f5634340672186275e028"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/RR_calf_link.STL",
+        "sha256": "6a3338328e991a601b26e289e988cb6835c53297076913f9d8f4893a2005be08"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/RR_hip_link.STL",
+        "sha256": "b12ea54611a534b6255a4645dd342cce21ebc93d708bdf4802a46ae5d7c14b74"
+      },
+      {
+        "path": "data/0315/0315_mjcf/meshes/RR_thigh_link.STL",
+        "sha256": "99282ac18e0e94c7c75c8ca6eb3730d9e4cba73d7bb19278d091029b9e59409c"
+      },
+      {
+        "path": "data/0315/0315_mjcf/v2_asset_provenance.json",
+        "sha256": "4b7e8d1f2ab46ddd3222c17a72253125c1de43aecf94f78714b165eb1c16ae9a"
+      },
+      {
+        "path": "data/0315/0315_mjcf/validate_v2.py",
+        "sha256": "96ea50f3d45636ad8cef1e01e5957d73bc96b767948efdaac612819346edf796"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/Base_link.STL",
+        "sha256": "82621d10e6b2b39a515505d29df47d1aebb3b9c4f7dc899df29c985046110f59"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/FL_calf_link.STL",
+        "sha256": "af8f9931793965daa8b9907368f97371f8be5a62859077dce008b7627cf5922d"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/FL_hip_link.STL",
+        "sha256": "a1a8da04b663d1456aa2c61ad8bd63d6b628653ae03d713eb5e7cd8226a25e0e"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/FL_thigh_link.STL",
+        "sha256": "da4f9789e8310ea2640f45cae634806fb335051011a7107f03dfe7ac49650594"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/FR_calf_link.STL",
+        "sha256": "090a2428744d80867c3d68fe7d541d3045385b0c7606e3ca0bac0a8d85a0bd4b"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/FR_hip_link.STL",
+        "sha256": "bec01ee541a984f02c8daf58339f40449c9a08466c3bd3a573f465965dab960c"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/FR_thigh_link.STL",
+        "sha256": "ca914a6e79f01f67829c55bd2789767690b0d6d0d4284a1911496f47cf810432"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/RL_calf_link.STL",
+        "sha256": "4865a45eead27983784ae644b64ef6fc25c6bc0196889a47012534e6bc583722"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/RL_hip_link.STL",
+        "sha256": "e8ef4fff469ef11f1fbb4a64ad5d6152da4c7ddbda76d63d4f84bb6f46b6b3d9"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/RL_thigh_link.STL",
+        "sha256": "4d3b29f5f96c279c26b4bd6df2818906c4d3ea75a58f5634340672186275e028"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/RR_calf_link.STL",
+        "sha256": "6a3338328e991a601b26e289e988cb6835c53297076913f9d8f4893a2005be08"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/RR_hip_link.STL",
+        "sha256": "b12ea54611a534b6255a4645dd342cce21ebc93d708bdf4802a46ae5d7c14b74"
+      },
+      {
+        "path": "data/0315/0315_urdf/meshes/RR_thigh_link.STL",
+        "sha256": "99282ac18e0e94c7c75c8ca6eb3730d9e4cba73d7bb19278d091029b9e59409c"
+      },
+      {
+        "path": "data/0315/0315_urdf/reference/alternative_pcb_v2.urdf.original",
+        "sha256": "87489fa117a5ffd42380dddaba6aafe2d4f2107b1f48ae8b8f22e050e9a16822"
+      },
+      {
+        "path": "data/0315/0315_urdf/reference/alternative_pcb_v2_pinocchio.urdf.original",
+        "sha256": "c61cdd9a24d071a08728f11e059a1182fe22dce333505fc8fd9727372597e599"
+      },
+      {
+        "path": "data/0315/0315_urdf/reference/local_wheel_conversion.urdf.original",
+        "sha256": "3a7a5c4108c28ae2eb8faaf2d925e7d150810aa8d4f76746308418120b9390ca"
+      },
+      {
+        "path": "data/0315/0315_urdf/reference/pcb_v2.urdf.original",
+        "sha256": "0dfc99afe06cadb806c94a9014c47878e56c8a1a43c2a6c01e741b9c8b51d941"
+      },
+      {
+        "path": "data/0315/0315_urdf/reference/primary_pcb_v2_pinocchio.urdf.original",
+        "sha256": "605a8954355c8968c9957b3e3425267b635c36810d5983fc57f9d650a170ab22"
+      },
+      {
+        "path": "data/0315/0315_urdf/reference/robot_cfg.yaml.original",
+        "sha256": "4e53173a9c6892216949fb1f5aaadaf371da078b268ff01b884f9d424db0bf8d"
+      },
+      {
+        "path": "data/0315/0315_urdf/reference/topsun_dog.urdf.original",
+        "sha256": "d258f06cd1fd07278810c5e9b055cb2de3ee356f86c1c41b24f8ef902f3ae699"
+      },
+      {
+        "path": "data/0315/0315_urdf/urdf/urdf_0315.urdf",
+        "sha256": "bf455b296a21eb94105d4c70593c53b057c95663a3b3fa733871d15759902757"
+      },
+      {
+        "path": "data/0315/v2_basic_walk.json",
+        "sha256": "7909510c3b5aaec3ce9098ee55d9e4f397b620a0a0b37278c33573265cd6e149"
+      },
+      {
+        "path": "robot_0315.py",
+        "sha256": "363047adfdb01fd54eab77308ca4e1b143c7b9e5bca8921dd172c7cbc920f15e"
+      }
+    ],
+    "sha256": "e4a41ca9cf861ebfa98cee79c00795829411b958fd46df574e441186ac6ce507"
+  },
+  "canonical_profile": {
+    "model": {
+      "actionScale": [
+        0.25,
+        0.25,
+        0.25,
+        0.25,
+        0.25,
+        0.25,
+        0.25,
+        0.25,
+        0.25,
+        0.25,
+        0.25,
+        0.25,
+        5,
+        5,
+        5,
+        5
+      ],
+      "angularVelScale": 0.25,
+      "commandDeadThreshold": 0.02,
+      "cycleTime": 0.55,
+      "defaultDofPos": [
+        -0.0,
+        0.79,
+        -1.43,
+        0.0,
+        0.79,
+        -1.43,
+        -0.0,
+        -0.79,
+        1.43,
+        0.0,
+        -0.79,
+        1.43,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "description": "Common walking policy for follow-up task primarily for V2",
+      "dofIndexMap": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "dofPos": 1.0,
+      "dofVel": 0.05,
+      "linearVelScale": 1.0,
+      "maxAngularVelZ": 0.8,
+      "maxLinearVelX": 1.3,
+      "maxLinearVelY": 0.8,
+      "minAngularVelZ": -0.8,
+      "minLinearVelX": -1.3,
+      "minLinearVelY": -0.8,
+      "modelName": "basic_move",
+      "name": "policy_20260602_basic_move.onnx",
+      "observationComponentSizes": [
+        3,
+        3,
+        3,
+        1,
+        1,
+        12,
+        16,
+        16
+      ],
+      "observationComponents": [
+        "base_ang_vel",
+        "projected_gravity",
+        "command",
+        "phase_sin",
+        "phase_cos",
+        "joint_pos",
+        "joint_vel",
+        "prev_action"
+      ],
+      "observationHistorySize": 10,
+      "observationMax": 360.0,
+      "observationMin": -360.0,
+      "rlKd": [
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        0.6,
+        0.6,
+        0.6,
+        0.6
+      ],
+      "rlKp": [
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        30.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "singleObservationSize": 55,
+      "subMode": "ONNX_MODE0",
+      "subModeId": 81,
+      "usePhase": true,
+      "version": "v1.0.0"
+    },
+    "motor_cmd_limits": {
+      "ffTorque": [
+        [
+          -45.0,
+          45.0
+        ],
+        [
+          -45.0,
+          45.0
+        ],
+        [
+          -45.0,
+          45.0
+        ],
+        [
+          -45.0,
+          45.0
+        ],
+        [
+          -45.0,
+          45.0
+        ],
+        [
+          -45.0,
+          45.0
+        ],
+        [
+          -45.0,
+          45.0
+        ],
+        [
+          -45.0,
+          45.0
+        ],
+        [
+          -45.0,
+          45.0
+        ],
+        [
+          -45.0,
+          45.0
+        ],
+        [
+          -45.0,
+          45.0
+        ],
+        [
+          -45.0,
+          45.0
+        ],
+        [
+          -24.0,
+          24.0
+        ],
+        [
+          -24.0,
+          24.0
+        ],
+        [
+          -24.0,
+          24.0
+        ],
+        [
+          -24.0,
+          24.0
+        ]
+      ],
+      "kd": [
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ],
+        [
+          0,
+          5.0
+        ]
+      ],
+      "kp": [
+        [
+          0,
+          500.0
+        ],
+        [
+          0,
+          500.0
+        ],
+        [
+          0,
+          500.0
+        ],
+        [
+          0,
+          500.0
+        ],
+        [
+          0,
+          500.0
+        ],
+        [
+          0,
+          500.0
+        ],
+        [
+          0,
+          500.0
+        ],
+        [
+          0,
+          500.0
+        ],
+        [
+          0,
+          500.0
+        ],
+        [
+          0,
+          500.0
+        ],
+        [
+          0,
+          500.0
+        ],
+        [
+          0,
+          500.0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "pos": [
+        [
+          -0.61056,
+          0.34889
+        ],
+        [
+          -2.2,
+          2.05
+        ],
+        [
+          -2.7475,
+          1.4741
+        ],
+        [
+          -0.34889,
+          0.61056
+        ],
+        [
+          -2.2,
+          2.05
+        ],
+        [
+          -2.7475,
+          1.4741
+        ],
+        [
+          -0.61056,
+          0.34889
+        ],
+        [
+          -2.05,
+          2.2
+        ],
+        [
+          -1.4741,
+          2.7475
+        ],
+        [
+          -0.34889,
+          0.61056
+        ],
+        [
+          -2.05,
+          2.2
+        ],
+        [
+          -1.4741,
+          2.7475
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "vel": [
+        [
+          -20.6,
+          20.6
+        ],
+        [
+          -20.6,
+          20.6
+        ],
+        [
+          -20.6,
+          20.6
+        ],
+        [
+          -20.6,
+          20.6
+        ],
+        [
+          -20.6,
+          20.6
+        ],
+        [
+          -20.6,
+          20.6
+        ],
+        [
+          -20.6,
+          20.6
+        ],
+        [
+          -20.6,
+          20.6
+        ],
+        [
+          -20.6,
+          20.6
+        ],
+        [
+          -20.6,
+          20.6
+        ],
+        [
+          -20.6,
+          20.6
+        ],
+        [
+          -20.6,
+          20.6
+        ],
+        [
+          -34.0,
+          34.0
+        ],
+        [
+          -34.0,
+          34.0
+        ],
+        [
+          -34.0,
+          34.0
+        ],
+        [
+          -34.0,
+          34.0
+        ]
+      ]
+    },
+    "profile": "remote_v2_basic_walk_v1",
+    "runtime": {
+      "clock": "remote steady_clock; simulation nominal 20 ms ticks",
+      "command_rate_per_tick": [
+        0.06,
+        0.06,
+        0.08
+      ],
+      "command_scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "command_snap_threshold": 0.01,
+      "executable_sha256": "f37971e0025208ee99cc9c76a05c0edbde0a4927aba819ff831ea115aa835eed",
+      "hardware_limits_status": "declared q/dq clamp return values discarded by host; ffTorque bounds are not total PD effort caps; firmware unknown",
+      "history_order": "oldest_to_newest",
+      "history_reset": "zeros",
+      "leg_target_clip": null,
+      "library_sha256": "d171d83b39b3a451b77bc162f2a1f746773b24e91ef0b1feb2efedb78f7499c3",
+      "phase_stop_crossing": "previous_phase < 0.5 and current_phase > 0.5",
+      "phase_stop_thresholds": [
+        1.5,
+        0.04,
+        0.04
+      ],
+      "policy_dt": 0.02,
+      "previous_action": "wheel_gated_before_clipping_and_scaling",
+      "raw_action_clip": 100.0,
+      "reference_model_sha256": "87bdbb1186caf5ae34772cbd4fb7331820cc45099582cd3a6d3dacfbe6ffd80c",
+      "wheel_target_clip": 100.0
+    },
+    "source_filename": "/opt/robot_lab/loco_rl_deploy/share/locomotion/v2/config/robot_cfg.yaml",
+    "source_sha256": "4e53173a9c6892216949fb1f5aaadaf371da078b268ff01b884f9d424db0bf8d"
+  },
+  "canonical_profile_sha256": "7909510c3b5aaec3ce9098ee55d9e4f397b620a0a0b37278c33573265cd6e149",
+  "checkpoint_sha256": "f1b7cdcbcc9240ca18991e7dcc705455fd830b6fe9047c95ca96781e6b57feb6",
+  "contract": {
+    "definition": {
+      "actions": {
+        "joint_pos": {
+          "actuator_names": [
+            "FL_hip_joint",
+            "FL_thigh_joint",
+            "FL_calf_joint",
+            "FR_hip_joint",
+            "FR_thigh_joint",
+            "FR_calf_joint",
+            "RL_hip_joint",
+            "RL_thigh_joint",
+            "RL_calf_joint",
+            "RR_hip_joint",
+            "RR_thigh_joint",
+            "RR_calf_joint"
+          ],
+          "clip": null,
+          "entity_name": "robot",
+          "offset": 0.0,
+          "preserve_order": true,
+          "scale": {
+            "FL_calf_joint": 0.25,
+            "FL_hip_joint": 0.25,
+            "FL_thigh_joint": 0.25,
+            "FR_calf_joint": 0.25,
+            "FR_hip_joint": 0.25,
+            "FR_thigh_joint": 0.25,
+            "RL_calf_joint": 0.25,
+            "RL_hip_joint": 0.25,
+            "RL_thigh_joint": 0.25,
+            "RR_calf_joint": 0.25,
+            "RR_hip_joint": 0.25,
+            "RR_thigh_joint": 0.25
+          },
+          "transmission_type": "joint",
+          "use_default_offset": true
+        },
+        "joint_vel": {
+          "actuator_names": [
+            "FL_wheel_joint",
+            "FR_wheel_joint",
+            "RL_wheel_joint",
+            "RR_wheel_joint"
+          ],
+          "clip": {
+            "FL_wheel_joint": [
+              -100.0,
+              100.0
+            ],
+            "FR_wheel_joint": [
+              -100.0,
+              100.0
+            ],
+            "RL_wheel_joint": [
+              -100.0,
+              100.0
+            ],
+            "RR_wheel_joint": [
+              -100.0,
+              100.0
+            ]
+          },
+          "entity_name": "robot",
+          "forward_dead_threshold": 0.02,
+          "offset": 0.0,
+          "preserve_order": true,
+          "scale": {
+            "FL_wheel_joint": 5.0,
+            "FR_wheel_joint": 5.0,
+            "RL_wheel_joint": 5.0,
+            "RR_wheel_joint": 5.0
+          },
+          "transmission_type": "joint",
+          "use_default_offset": true
+        }
+      },
+      "articulation": {
+        "actuators": [
+          {
+            "armature": null,
+            "damping": 2.5,
+            "delay_hold_prob": 0.0,
+            "delay_max_lag": 0,
+            "delay_min_lag": 0,
+            "delay_per_env_phase": true,
+            "delay_update_period": 0,
+            "effort_limit": 45.0,
+            "frictionloss": null,
+            "stiffness": 30.0,
+            "target_names_expr": [
+              ".*hip_joint",
+              ".*thigh_joint",
+              ".*calf_joint"
+            ],
+            "transmission_type": "joint",
+            "viscous_damping": null
+          },
+          {
+            "armature": null,
+            "damping": 0.6,
+            "delay_hold_prob": 0.0,
+            "delay_max_lag": 0,
+            "delay_min_lag": 0,
+            "delay_per_env_phase": true,
+            "delay_update_period": 0,
+            "effort_limit": 24.0,
+            "frictionloss": null,
+            "target_names_expr": [
+              ".*wheel_joint"
+            ],
+            "transmission_type": "joint",
+            "viscous_damping": null
+          }
+        ],
+        "soft_joint_pos_limit_factor": 0.9
+      },
+      "decimation": 4,
+      "history_reset": "V2 zero-padded oldest-to-newest history; reset clears history, command, phase and previous actions",
+      "initial_state": {
+        "ang_vel": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "joint_pos": {
+          "FL_calf_joint": -1.43,
+          "FL_hip_joint": -0.0,
+          "FL_thigh_joint": 0.79,
+          "FL_wheel_joint": 0.0,
+          "FR_calf_joint": -1.43,
+          "FR_hip_joint": 0.0,
+          "FR_thigh_joint": 0.79,
+          "FR_wheel_joint": 0.0,
+          "RL_calf_joint": 1.43,
+          "RL_hip_joint": -0.0,
+          "RL_thigh_joint": -0.79,
+          "RL_wheel_joint": 0.0,
+          "RR_calf_joint": 1.43,
+          "RR_hip_joint": 0.0,
+          "RR_thigh_joint": -0.79,
+          "RR_wheel_joint": 0.0
+        },
+        "joint_vel": {
+          ".*": 0.0
+        },
+        "lin_vel": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.45
+        ],
+        "rot": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "observations": {
+        "concatenate_dim": -1,
+        "concatenate_terms": true,
+        "enable_corruption": true,
+        "flatten_history_dim": true,
+        "history_length": 0,
+        "nan_check_per_term": true,
+        "nan_policy": "disabled",
+        "terms": {
+          "policy_frame": {
+            "clip": [
+              -360.0,
+              360.0
+            ],
+            "delay_hold_prob": 0.0,
+            "delay_max_lag": 0,
+            "delay_min_lag": 0,
+            "delay_per_env": true,
+            "delay_per_env_phase": true,
+            "delay_update_period": 0,
+            "flatten_history_dim": true,
+            "func": "robot0315_mjlab.tasks.velocity.mdp.observations:V2PolicyObservation",
+            "history_length": 0,
+            "noise": null,
+            "params": {
+              "all_asset_cfg": {
+                "actuator_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "actuator_names": null,
+                "body_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "body_names": null,
+                "camera_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "camera_names": null,
+                "geom_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "geom_names": null,
+                "joint_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "joint_names": [
+                  "FL_hip_joint",
+                  "FL_thigh_joint",
+                  "FL_calf_joint",
+                  "FR_hip_joint",
+                  "FR_thigh_joint",
+                  "FR_calf_joint",
+                  "RL_hip_joint",
+                  "RL_thigh_joint",
+                  "RL_calf_joint",
+                  "RR_hip_joint",
+                  "RR_thigh_joint",
+                  "RR_calf_joint",
+                  "FL_wheel_joint",
+                  "FR_wheel_joint",
+                  "RL_wheel_joint",
+                  "RR_wheel_joint"
+                ],
+                "light_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "light_names": null,
+                "material_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "material_names": null,
+                "name": "robot",
+                "pair_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "pair_names": null,
+                "preserve_order": true,
+                "site_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "site_names": null,
+                "tendon_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "tendon_names": null,
+                "texture_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "texture_names": null
+              },
+              "gait_period": 0.55,
+              "history_length": 10,
+              "leg_asset_cfg": {
+                "actuator_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "actuator_names": null,
+                "body_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "body_names": null,
+                "camera_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "camera_names": null,
+                "geom_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "geom_names": null,
+                "joint_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "joint_names": [
+                  "FL_hip_joint",
+                  "FL_thigh_joint",
+                  "FL_calf_joint",
+                  "FR_hip_joint",
+                  "FR_thigh_joint",
+                  "FR_calf_joint",
+                  "RL_hip_joint",
+                  "RL_thigh_joint",
+                  "RL_calf_joint",
+                  "RR_hip_joint",
+                  "RR_thigh_joint",
+                  "RR_calf_joint"
+                ],
+                "light_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "light_names": null,
+                "material_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "material_names": null,
+                "name": "robot",
+                "pair_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "pair_names": null,
+                "preserve_order": true,
+                "site_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "site_names": null,
+                "tendon_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "tendon_names": null,
+                "texture_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "texture_names": null
+              }
+            },
+            "scale": null
+          }
+        }
+      },
+      "policy_profile": "remote_v2_basic_walk_v1",
+      "sim": {
+        "ccd_iterations": 50,
+        "cone": "elliptic",
+        "disableflags": [
+          "nativeccd"
+        ],
+        "enableflags": [],
+        "gravity": [
+          0.0,
+          0.0,
+          -9.81
+        ],
+        "impratio": 100.0,
+        "integrator": "implicitfast",
+        "iterations": 40,
+        "jacobian": "auto",
+        "ls_iterations": 80,
+        "ls_tolerance": 0.01,
+        "solver": "newton",
+        "timestep": 0.005,
+        "tolerance": 1e-08
+      }
+    },
+    "sha256": "730870dfb7e723d7093d2e15be1790af04d6188c79c9841506c234d469ae2492"
+  },
+  "deployment_profile": "remote_v2_basic_walk_v1",
+  "hardware": "unverified",
+  "internal_actor_input_shape": [
+    1,
+    550
+  ],
+  "model_name": "policy_20260602_basic_move.onnx",
+  "onnx": {
+    "filename": "policy_20260602_basic_move.onnx",
+    "input": {
+      "dtype": "float32",
+      "name": "input",
+      "shape": [
+        1,
+        10,
+        55
+      ]
+    },
+    "output": {
+      "dtype": "float32",
+      "name": "output",
+      "shape": [
+        1,
+        16
+      ]
+    },
+    "sha256": "f2065a77c3aebacdc8d71e5a17fdaaec10a2be1dfbdc5f64353ed4f3573c0c5a"
+  },
+  "policy_clip_actions": null,
+  "policy_dir": "0315/basic_walk",
+  "policy_hz": 50.0,
+  "project": "0315",
+  "remote_model_name": "policy_20260602_basic_move.onnx",
+  "run_id": "20261028T230751-044ff897",
+  "schema_version": 2,
+  "training_augmentation": {
+    "actuator_delay_max_lag": 3,
+    "actuator_delay_min_lag": 0,
+    "actuator_delay_update_period": 200,
+    "enabled": true,
+    "gravity_noise": 0.02,
+    "gyro_noise_rad_s": 0.2,
+    "joint_pos_noise_rad": 0.01,
+    "joint_vel_noise_rad_s": 1.0,
+    "kd_scale_range": [
+      0.8,
+      1.2
+    ],
+    "kp_scale_range": [
+      0.8,
+      1.2
+    ],
+    "observation_delay_max_lag": 1,
+    "observation_delay_min_lag": 0,
+    "observation_delay_update_period": 50
+  }
+}

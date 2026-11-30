@@ -1,0 +1,617 @@
+{
+  "asset_provenance": {
+    "alternative_remote_path": "/home/nvidia/loco_zju/output/arm/loco_rl_deploy/share/locomotion/model/pcb_v2.urdf",
+    "derived_urdf_sha256": "bf455b296a21eb94105d4c70593c53b057c95663a3b3fa733871d15759902757",
+    "export_ready": true,
+    "hardware_verified": false,
+    "interpretation": "derived_v2_16dof",
+    "limitations": [
+      {
+        "blocks_export": false,
+        "blocks_hardware_certification": false,
+        "detail": "User confirmed the local 16-DOF conversion is intentional. Preserve its wheel names and axes, with primary foot origins/inertials and unlimited continuous rotation. Remote kinematic URDFs fix the foot joints; no strict byte/model equivalence is claimed.",
+        "id": "intentional_local_wheel_conversion"
+      },
+      {
+        "blocks_export": false,
+        "blocks_hardware_certification": true,
+        "detail": "Primary detailed foot collision mesh replaced by alternative remote tire cylinder (radius .0875m, width .035m), translated into the primary foot frame. Original hub cylinder retained.",
+        "id": "detailed_wheel_mesh_unavailable"
+      },
+      {
+        "blocks_export": false,
+        "blocks_hardware_certification": true,
+        "detail": "Declared feedforward bounds 45/24Nm are used as simulation total effort caps, not verified firmware total PD torque limits.",
+        "id": "total_effort_cap_assumed"
+      },
+      {
+        "blocks_export": false,
+        "blocks_hardware_certification": true,
+        "detail": "Existing MJCF contact materials, exclusions, damping, frictionloss and armature retained as simulation assumptions; absent from primary URDF.",
+        "id": "contact_and_passive_dynamics_uncalibrated"
+      },
+      {
+        "blocks_export": false,
+        "blocks_hardware_certification": true,
+        "detail": "Existing local base/leg visual meshes retained; they do not define collision or inertial properties.",
+        "id": "body_visual_mesh_provenance_unverified"
+      }
+    ],
+    "limits": {
+      "declared_velocity_rad_s": {
+        "legs": 20.6,
+        "wheels": 34
+      },
+      "effort_nm": {
+        "legs": 45,
+        "wheels": 24
+      },
+      "effort_source": "robot_cfg.yaml:hardwareCfg.motorCmdLimit.ffTorque",
+      "firmware_total_pd_torque_verified": false,
+      "physical_speed_limit_enforced": false
+    },
+    "primary_remote_path": "/share/locomotion/v2/config/pcb_v2.urdf",
+    "schema_version": 1,
+    "sim_joint_order": [
+      "FL_hip_joint",
+      "FL_thigh_joint",
+      "FL_calf_joint",
+      "FL_wheel_joint",
+      "FR_hip_joint",
+      "FR_thigh_joint",
+      "FR_calf_joint",
+      "FR_wheel_joint",
+      "RL_hip_joint",
+      "RL_thigh_joint",
+      "RL_calf_joint",
+      "RL_wheel_joint",
+      "RR_hip_joint",
+      "RR_thigh_joint",
+      "RR_calf_joint",
+      "RR_wheel_joint"
+    ],
+    "source_comparisons": {
+      "alternative_pcb_v2": "Older body/leg parameters; base mass 10.102kg vs primary12.102kg. Supplies explicit .0875m radius/.035m width tire cylinders in frames offset laterally14.5mm.",
+      "alternative_pcb_v2_pinocchio": "Differs from alternative pcb_v2 only in base mass12.102kg. Also fixes all four feet.",
+      "primary_pcb_v2_pinocchio": "Same primary robot mechanics; omits world/floating_base.",
+      "topsun_dog": "Only base/lidar/top-IMU/front-camera frames; no robot inertials, leg joints or wheel geometry."
+    },
+    "sources": {
+      "alternative_pcb_v2.urdf.original": {
+        "sha256": "87489fa117a5ffd42380dddaba6aafe2d4f2107b1f48ae8b8f22e050e9a16822"
+      },
+      "alternative_pcb_v2_pinocchio.urdf.original": {
+        "sha256": "c61cdd9a24d071a08728f11e059a1182fe22dce333505fc8fd9727372597e599"
+      },
+      "local_wheel_conversion.urdf.original": {
+        "sha256": "3a7a5c4108c28ae2eb8faaf2d925e7d150810aa8d4f76746308418120b9390ca"
+      },
+      "pcb_v2.urdf.original": {
+        "sha256": "0dfc99afe06cadb806c94a9014c47878e56c8a1a43c2a6c01e741b9c8b51d941"
+      },
+      "primary_pcb_v2_pinocchio.urdf.original": {
+        "sha256": "605a8954355c8968c9957b3e3425267b635c36810d5983fc57f9d650a170ab22"
+      },
+      "robot_cfg.yaml.original": {
+        "sha256": "4e53173a9c6892216949fb1f5aaadaf371da078b268ff01b884f9d424db0bf8d"
+      },
+      "topsun_dog.urdf.original": {
+        "sha256": "d258f06cd1fd07278810c5e9b055cb2de3ee356f86c1c41b24f8ef902f3ae699"
+      }
+    },
+    "strict_remote_equivalence": false,
+    "wheel_geometry": {
+      "FL": {
+        "origin": [
+          0.0,
+          0.046297,
+          -0.25
+        ],
+        "radius": 0.0875,
+        "tire_origin": [
+          0.0,
+          -0.0005,
+          0.0
+        ],
+        "width": 0.035
+      },
+      "FR": {
+        "origin": [
+          0.0,
+          -0.046297,
+          -0.25
+        ],
+        "radius": 0.0875,
+        "tire_origin": [
+          0.0,
+          0.0005,
+          0.0
+        ],
+        "width": 0.035
+      },
+      "RL": {
+        "origin": [
+          0.0,
+          0.046297,
+          -0.25
+        ],
+        "radius": 0.0875,
+        "tire_origin": [
+          0.0,
+          -0.0005,
+          0.0
+        ],
+        "width": 0.035
+      },
+      "RR": {
+        "origin": [
+          0.0,
+          -0.046297,
+          -0.25
+        ],
+        "radius": 0.0875,
+        "tire_origin": [
+          0.0,
+          0.0005,
+          0.0
+        ],
+        "width": 0.035
+      }
+    }
+  },
+  "asset_provenance_sha256": "4b7e8d1f2ab46ddd3222c17a72253125c1de43aecf94f78714b165eb1c16ae9a",
+  "canonical_profile_sha256": "7909510c3b5aaec3ce9098ee55d9e4f397b620a0a0b37278c33573265cd6e149",
+  "checkpoint_sha256": "f1b7cdcbcc9240ca18991e7dcc705455fd830b6fe9047c95ca96781e6b57feb6",
+  "contract": {
+    "definition": {
+      "actions": {
+        "joint_pos": {
+          "actuator_names": [
+            "FL_hip_joint",
+            "FL_thigh_joint",
+            "FL_calf_joint",
+            "FR_hip_joint",
+            "FR_thigh_joint",
+            "FR_calf_joint",
+            "RL_hip_joint",
+            "RL_thigh_joint",
+            "RL_calf_joint",
+            "RR_hip_joint",
+            "RR_thigh_joint",
+            "RR_calf_joint"
+          ],
+          "clip": null,
+          "entity_name": "robot",
+          "offset": 0.0,
+          "preserve_order": true,
+          "scale": {
+            "FL_calf_joint": 0.25,
+            "FL_hip_joint": 0.25,
+            "FL_thigh_joint": 0.25,
+            "FR_calf_joint": 0.25,
+            "FR_hip_joint": 0.25,
+            "FR_thigh_joint": 0.25,
+            "RL_calf_joint": 0.25,
+            "RL_hip_joint": 0.25,
+            "RL_thigh_joint": 0.25,
+            "RR_calf_joint": 0.25,
+            "RR_hip_joint": 0.25,
+            "RR_thigh_joint": 0.25
+          },
+          "transmission_type": "joint",
+          "use_default_offset": true
+        },
+        "joint_vel": {
+          "actuator_names": [
+            "FL_wheel_joint",
+            "FR_wheel_joint",
+            "RL_wheel_joint",
+            "RR_wheel_joint"
+          ],
+          "clip": {
+            "FL_wheel_joint": [
+              -100.0,
+              100.0
+            ],
+            "FR_wheel_joint": [
+              -100.0,
+              100.0
+            ],
+            "RL_wheel_joint": [
+              -100.0,
+              100.0
+            ],
+            "RR_wheel_joint": [
+              -100.0,
+              100.0
+            ]
+          },
+          "entity_name": "robot",
+          "forward_dead_threshold": 0.02,
+          "offset": 0.0,
+          "preserve_order": true,
+          "scale": {
+            "FL_wheel_joint": 5.0,
+            "FR_wheel_joint": 5.0,
+            "RL_wheel_joint": 5.0,
+            "RR_wheel_joint": 5.0
+          },
+          "transmission_type": "joint",
+          "use_default_offset": true
+        }
+      },
+      "articulation": {
+        "actuators": [
+          {
+            "armature": null,
+            "damping": 2.5,
+            "delay_hold_prob": 0.0,
+            "delay_max_lag": 0,
+            "delay_min_lag": 0,
+            "delay_per_env_phase": true,
+            "delay_update_period": 0,
+            "effort_limit": 45.0,
+            "frictionloss": null,
+            "stiffness": 30.0,
+            "target_names_expr": [
+              ".*hip_joint",
+              ".*thigh_joint",
+              ".*calf_joint"
+            ],
+            "transmission_type": "joint",
+            "viscous_damping": null
+          },
+          {
+            "armature": null,
+            "damping": 0.6,
+            "delay_hold_prob": 0.0,
+            "delay_max_lag": 0,
+            "delay_min_lag": 0,
+            "delay_per_env_phase": true,
+            "delay_update_period": 0,
+            "effort_limit": 24.0,
+            "frictionloss": null,
+            "target_names_expr": [
+              ".*wheel_joint"
+            ],
+            "transmission_type": "joint",
+            "viscous_damping": null
+          }
+        ],
+        "soft_joint_pos_limit_factor": 0.9
+      },
+      "decimation": 4,
+      "history_reset": "V2 zero-padded oldest-to-newest history; reset clears history, command, phase and previous actions",
+      "initial_state": {
+        "ang_vel": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "joint_pos": {
+          "FL_calf_joint": -1.43,
+          "FL_hip_joint": -0.0,
+          "FL_thigh_joint": 0.79,
+          "FL_wheel_joint": 0.0,
+          "FR_calf_joint": -1.43,
+          "FR_hip_joint": 0.0,
+          "FR_thigh_joint": 0.79,
+          "FR_wheel_joint": 0.0,
+          "RL_calf_joint": 1.43,
+          "RL_hip_joint": -0.0,
+          "RL_thigh_joint": -0.79,
+          "RL_wheel_joint": 0.0,
+          "RR_calf_joint": 1.43,
+          "RR_hip_joint": 0.0,
+          "RR_thigh_joint": -0.79,
+          "RR_wheel_joint": 0.0
+        },
+        "joint_vel": {
+          ".*": 0.0
+        },
+        "lin_vel": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pos": [
+          0.0,
+          0.0,
+          0.45
+        ],
+        "rot": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "observations": {
+        "concatenate_dim": -1,
+        "concatenate_terms": true,
+        "enable_corruption": true,
+        "flatten_history_dim": true,
+        "history_length": 0,
+        "nan_check_per_term": true,
+        "nan_policy": "disabled",
+        "terms": {
+          "policy_frame": {
+            "clip": [
+              -360.0,
+              360.0
+            ],
+            "delay_hold_prob": 0.0,
+            "delay_max_lag": 0,
+            "delay_min_lag": 0,
+            "delay_per_env": true,
+            "delay_per_env_phase": true,
+            "delay_update_period": 0,
+            "flatten_history_dim": true,
+            "func": "robot0315_mjlab.tasks.velocity.mdp.observations:V2PolicyObservation",
+            "history_length": 0,
+            "noise": null,
+            "params": {
+              "all_asset_cfg": {
+                "actuator_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "actuator_names": null,
+                "body_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "body_names": null,
+                "camera_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "camera_names": null,
+                "geom_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "geom_names": null,
+                "joint_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "joint_names": [
+                  "FL_hip_joint",
+                  "FL_thigh_joint",
+                  "FL_calf_joint",
+                  "FR_hip_joint",
+                  "FR_thigh_joint",
+                  "FR_calf_joint",
+                  "RL_hip_joint",
+                  "RL_thigh_joint",
+                  "RL_calf_joint",
+                  "RR_hip_joint",
+                  "RR_thigh_joint",
+                  "RR_calf_joint",
+                  "FL_wheel_joint",
+                  "FR_wheel_joint",
+                  "RL_wheel_joint",
+                  "RR_wheel_joint"
+                ],
+                "light_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "light_names": null,
+                "material_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "material_names": null,
+                "name": "robot",
+                "pair_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "pair_names": null,
+                "preserve_order": true,
+                "site_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "site_names": null,
+                "tendon_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "tendon_names": null,
+                "texture_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "texture_names": null
+              },
+              "gait_period": 0.55,
+              "history_length": 10,
+              "leg_asset_cfg": {
+                "actuator_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "actuator_names": null,
+                "body_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "body_names": null,
+                "camera_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "camera_names": null,
+                "geom_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "geom_names": null,
+                "joint_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "joint_names": [
+                  "FL_hip_joint",
+                  "FL_thigh_joint",
+                  "FL_calf_joint",
+                  "FR_hip_joint",
+                  "FR_thigh_joint",
+                  "FR_calf_joint",
+                  "RL_hip_joint",
+                  "RL_thigh_joint",
+                  "RL_calf_joint",
+                  "RR_hip_joint",
+                  "RR_thigh_joint",
+                  "RR_calf_joint"
+                ],
+                "light_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "light_names": null,
+                "material_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "material_names": null,
+                "name": "robot",
+                "pair_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "pair_names": null,
+                "preserve_order": true,
+                "site_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "site_names": null,
+                "tendon_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "tendon_names": null,
+                "texture_ids": {
+                  "slice": [
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "texture_names": null
+              }
+            },
+            "scale": null
+          }
+        }
+      },
+      "policy_profile": "remote_v2_basic_walk_v1",
+      "sim": {
+        "ccd_iterations": 50,
+        "cone": "elliptic",
+        "disableflags": [
+          "nativeccd"
+        ],
+        "enableflags": [],
+        "gravity": [
+          0.0,
+          0.0,
+          -9.81
+        ],
+        "impratio": 100.0,
+        "integrator": "implicitfast",
+        "iterations": 40,
+        "jacobian": "auto",
+        "ls_iterations": 80,
+        "ls_tolerance": 0.01,
+        "solver": "newton",
+        "timestep": 0.005,
+        "tolerance": 1e-08
+      }
+    },
+    "sha256": "730870dfb7e723d7093d2e15be1790af04d6188c79c9841506c234d469ae2492"
+  },
+  "contract_io": "passed",
+  "created_at": "2026-10-29T08:25:34.388229+00:00",
+  "deployment_profile": "remote_v2_basic_walk_v1",
+  "hardware": "unverified",
+  "onnx": {
+    "max_abs_error": 1.9073486328125e-05,
+    "samples": 6,
+    "sha256": "f2065a77c3aebacdc8d71e5a17fdaaec10a2be1dfbdc5f64353ed4f3573c0c5a",
+    "status": "passed"
+  },
+  "runtime": "unverified",
+  "torchscript": {
+    "max_abs_error": 0.0,
+    "sha256": "022ddfda4a86a7543ae4621807ced606b79a9cd4ffad267a3e19a0a7a64454ff",
+    "status": "passed"
+  }
+}

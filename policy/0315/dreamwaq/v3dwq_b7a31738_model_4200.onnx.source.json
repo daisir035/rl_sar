@@ -1,0 +1,15 @@
+{
+  "deployment_profile": "remote_v2_dreamwaq_v1",
+  "run_id": "20261117T072526-b7a31738",
+  "run_dir": "/home/dell/Github/doglab_mjlab/logs/artifacts/0315/v3_dwq_rough/20261117T072526-b7a31738",
+  "recipe": "v3_dwq_rough",
+  "source_commit": "8a52d8eade1470cea846955f19733496546febff",
+  "seed": 58,
+  "source_checkpoint": "model_4200.pt",
+  "source_checkpoint_sha256": "c330c5b0575e81bf1e6d5887edf956d09594ffa1d8a66f92a014cda9796bd810",
+  "local_sha256": "ef01e6567c1ebfd794425eae7e0084d4482594f6fc9ca334e28bc17ae3b1bbb6",
+  "imported_to": "policy/0315/dreamwaq/v3dwq_b7a31738_model_4200.onnx",
+  "import_date": "2026-11-17",
+  "remote_slot": "policy_0913-dwq-795.onnx",
+  "hardware_validation": "unverified; export checked against PyTorch only"
+}

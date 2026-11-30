@@ -33,12 +33,9 @@ MUJOCO_LOG.TXT
 
 # Data
 .cache
-*.json
-!policy/0315/basic_walk/source.json
-!policy/0315/basic_walk/v2_basic_walk.json
-!policy/0315/basic_walk/deployment.json
-!policy/0315/basic_walk/validation.json
-!src/rl_sar/test/v2_control_fixture.json
+work/
+.tmp/
+.claude/settings.local.json
 
 # temp
 *.zip

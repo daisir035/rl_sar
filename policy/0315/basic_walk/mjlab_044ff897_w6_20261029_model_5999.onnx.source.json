@@ -1,0 +1,15 @@
+{
+  "model": "mjlab_044ff897_w6_20261029_model_5999.onnx",
+  "deployment_profile": "remote_v2_basic_walk_v1",
+  "run_id": "20261028T230751-044ff897",
+  "run_directory": "/home/dell/Github/doglab_mjlab/logs/artifacts/0315/v2_basic_walk_rough/20261028T230751-044ff897",
+  "checkpoint": "model_5999.pt",
+  "checkpoint_sha256": "f1b7cdcbcc9240ca18991e7dcc705455fd830b6fe9047c95ca96781e6b57feb6",
+  "preset": "w6-20261028 (the basic_walk Baseline)",
+  "local_sha256": "f2065a77c3aebacdc8d71e5a17fdaaec10a2be1dfbdc5f64353ed4f3573c0c5a",
+  "export_records": [
+    "mjlab_044ff897_w6_20261029_model_5999.onnx.deployment.json",
+    "mjlab_044ff897_w6_20261029_model_5999.onnx.validation.json"
+  ],
+  "hardware": "unverified"
+}
