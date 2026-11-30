@@ -1,6 +1,6 @@
 0315/basic_walk:
   deployment_profile: remote_v2_basic_walk_v1
-  model_name: mjlab_871d4be9_himloco_posture_model_5999.onnx
+  model_name: policy_20260602_basic_move.onnx
   dt: 0.005
   decimation: 4
   num_of_dofs: 16
