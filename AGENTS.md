@@ -22,14 +22,14 @@ observation semantics.
 
 - One Policy folder per Slot, `policy/0315/basic_walk/` and `policy/0315/dreamwaq/`; `test_policy_records.py`
   fails on any other folder.
-- Every model in a Policy folder is tracked by git and has a Source record `<model>.source.json` whose
-  `local_sha256` matches the file.
+- A model that is kept is committed with its Source record `<model>.source.json`; `test_policy_records.py`
+  checks committed models only, so a freshly imported model never breaks the build.
 - A folder keeps its Reference model, the deployed model, the model of its Task's Baseline and the candidates of
   doglab's Open experiments. A model that stops being one of these is deleted (`git rm`); its Source record names
   the Run, which doglab keeps or summarises in `evaluations/`.
-- Models arrive through doglab's `scripts/import_rlsar.py`, which writes the Source record. The committed
-  `config.yaml` selects the Reference model; selecting another model (GUI, `scripts/select_model.py`) is a local
-  change that is not committed.
+- Models arrive through doglab's `scripts/import_rlsar.py`, which copies any ONNX, writes the Source record and
+  selects it. The committed `config.yaml` selects the Reference model; selecting another model (import, GUI,
+  `scripts/select_model.py`) is a local change that is not committed.
 
 ## Checks
 

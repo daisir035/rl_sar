@@ -86,20 +86,20 @@ omitting the requested heightfield.
 
 Each Slot has one Policy folder, `policy/0315/basic_walk/` (0x51) and
 `policy/0315/dreamwaq/` (0x52). Every model in it is tracked by git with a
-Source record `<model>.source.json` naming its Run or vendor copy and its hash;
-`test_policy_records.py` checks this. Train and export in
-`/home/dell/Github/doglab_mjlab`, then copy a model in with its record:
+Source record `<model>.source.json` naming its Run or vendor copy and its hash.
+To try a model, copy it in from `/home/dell/Github/doglab_mjlab`; it is selected
+straight away:
 
 ```bash
 # in doglab_mjlab
-python scripts/import_rlsar.py logs/artifacts/0315/<task>/<run>/<model>.onnx --select
+python scripts/import_rlsar.py logs/artifacts/0315/<task>/<run>/<model>.onnx
+python scripts/import_rlsar.py any.onnx --slot dreamwaq   # no deployment_profile metadata
 ```
 
-To run another model already in a folder, select it in the GUI or with
-`.venv/bin/python scripts/select_model.py basic_walk <model>.onnx`. Selection
-validates the policy interface and finite inference, then changes only
-`model_name`; it is a local change, and the committed `config.yaml` keeps the
-Reference model selected.
+To switch to another model already in a folder, use the GUI or
+`.venv/bin/python scripts/select_model.py basic_walk <model>.onnx`. Both change
+only `model_name`; the simulator checks the model's interface when it loads it.
+Commit a model with its record only if it is kept.
 
 For basic_walk, float32 `input [1,10,55]` to `output [1,16]` with
 `deployment_profile=remote_v2_basic_walk_v1` is required when profile metadata
