@@ -2,7 +2,7 @@
 """rl_sar Sim2Sim launcher for the 0315: build, pick scene/Slot/model, run rl_sim_mujoco.
 
 The MuJoCo viewer opens in its own window. With remote control enabled, the UDP bridge starts with the
-simulation; Open Remote Page shows its joystick page in the browser.
+simulation and its joystick page opens in the browser.
 """
 
 import os
@@ -14,7 +14,7 @@ import sys
 import webbrowser
 import xml.etree.ElementTree as ET
 
-from PyQt5.QtCore import QProcess
+from PyQt5.QtCore import QProcess, QTimer
 from PyQt5.QtGui import QColor, QFont, QIcon, QTextCharFormat, QTextCursor
 from PyQt5.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QGroupBox, QHBoxLayout, QLabel, QMainWindow, QPushButton, QSpinBox,
@@ -36,7 +36,7 @@ class LogPanel(QTextEdit):
     """Read-only log that renders ANSI SGR colours."""
 
     _ANSI_COLORS = {
-        30: QColor(0, 0, 0), 31: QColor(205, 49, 49), 32: QColor(13, 188, 121), 33: QColor(229, 229, 16),
+        30: QColor(128, 128, 128), 31: QColor(205, 49, 49), 32: QColor(13, 188, 121), 33: QColor(229, 229, 16),
         34: QColor(36, 114, 200), 35: QColor(188, 63, 188), 36: QColor(17, 168, 205), 37: QColor(229, 229, 229),
         90: QColor(102, 102, 102), 91: RED, 92: GREEN, 93: YELLOW, 94: QColor(59, 142, 234),
         95: QColor(214, 112, 214), 96: QColor(41, 184, 219), 97: QColor(255, 255, 255),
@@ -47,6 +47,7 @@ class LogPanel(QTextEdit):
         super().__init__()
         self.setReadOnly(True)
         self.setFont(QFont("Monospace", 9))
+        self.setStyleSheet("QTextEdit { background-color: #000; color: #ddd; }")
         self._fmt = QTextCharFormat()
 
     def append_log(self, text):
@@ -365,6 +366,7 @@ class Sim2SimGUIPro(QMainWindow):
         self.bridge_process.start(sys.executable, [os.path.join(PROJECT_ROOT, "scripts", "udp_remote_bridge.py"), host])
         self.log.append_log_colored(f">>> UDP bridge started (target {host}:9876), page http://127.0.0.1:{FLASK_PORT}/\n",
                                     MAGENTA)
+        QTimer.singleShot(1500, lambda: webbrowser.open(f"http://127.0.0.1:{FLASK_PORT}/"))
 
     def _stop_bridge(self):
         if self.bridge_process and self.bridge_process.state() != QProcess.NotRunning:
