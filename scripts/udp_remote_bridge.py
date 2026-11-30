@@ -251,8 +251,8 @@ function pollGamepad() {
   const [leftX, leftY] = applyStickDeadzone(pad.axes[0], pad.axes[1]);
   const [rightX] = applyStickDeadzone(pad.axes[rightAxisX], pad.axes[rightAxisX + 1]);
   cmd.x = -leftY * maxMove;
-  cmd.y = tita ? 0 : -leftX * maxMove;
-  cmd.yaw = -(tita ? leftX : rightX) * maxYaw;
+  cmd.y = -leftX * maxMove;
+  cmd.yaw = -rightX * maxYaw;
   updateVelDisplay();
 
   Object.entries(buttonStates).forEach(([index, state]) => {
@@ -338,15 +338,8 @@ yawSlider.addEventListener('input', () => {
   yawVal.textContent = maxYaw.toFixed(1);
 });
 
-const tita = new URLSearchParams(window.location.search).get('robot') === 'tita';
-if (tita) {
-  document.querySelector('#pad-move .pad-label').textContent = 'Forward / Turn';
-  document.getElementById('pad-rotate').hidden = true;
-  setupPad(document.getElementById('pad-move'), 'yaw', 'x', () => maxYaw, () => maxMove);
-} else {
-  setupPad(document.getElementById('pad-move'), 'y', 'x', () => maxMove);
-  setupPad(document.getElementById('pad-rotate'), 'yaw', null, () => maxYaw);
-}
+setupPad(document.getElementById('pad-move'), 'y', 'x', () => maxMove);
+setupPad(document.getElementById('pad-rotate'), 'yaw', null, () => maxYaw);
 
 document.querySelectorAll('.btn[data-state]').forEach(btn => {
   btn.addEventListener('click', () => {

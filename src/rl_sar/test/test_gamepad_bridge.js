@@ -11,7 +11,7 @@ const sent = [];
 const context = vm.createContext({
   document: {getElementById: () => ({style: {}})},
   navigator: {getGamepads: () => [pad]}, window: {addEventListener() {}}, setInterval() {},
-  cmd: {x: 0, y: 0, yaw: 0}, maxMove: 1, maxYaw: 1, tita: false,
+  cmd: {x: 0, y: 0, yaw: 0}, maxMove: 1, maxYaw: 1,
   stateEl: {}, updateVelDisplay() {}, fetch: (url, request) => {sent.push(request.body); return Promise.resolve();}
 });
 vm.runInContext(handler, context);

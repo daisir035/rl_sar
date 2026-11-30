@@ -6,7 +6,6 @@
 #ifndef RL_SIM_HPP
 #define RL_SIM_HPP
 
-// #define PLOT
 // #define CSV_LOGGER
 
 #include "rl_sdk.hpp"
@@ -37,10 +36,6 @@
 #include "joystick.hh"
 #include "mujoco_utils.hpp"
 
-#ifdef PLOT
-#include "matplotlibcpp.h"
-namespace plt = matplotlibcpp;
-#endif
 
 class Button
 {
@@ -81,14 +76,8 @@ private:
     std::shared_ptr<LoopFunc> loop_keyboard;
     std::shared_ptr<LoopFunc> loop_joystick;
     std::shared_ptr<LoopFunc> loop_control;
-    std::shared_ptr<LoopFunc> loop_plot;
     std::thread physics_thread;
 
-    // plot
-    const int plot_size = 100;
-    std::vector<int> plot_t;
-    std::vector<std::vector<float>> plot_real_joint_pos, plot_target_joint_pos;
-    void Plot();
 
     // mujoco
     mjData *mj_data;
@@ -96,12 +85,11 @@ private:
     std::string scene_name;
     int camera_body_id = -1;
     bool camera_initialized = false;
-    bool tita_waiting_for_rl = false;
-    bool tita_in_physics_control = false;
-    mjtNum tita_control_time = -1;
+    bool in_physics_control = false;
+    mjtNum control_time = -1;
     double policy_epoch = 0;
     double next_policy_time = 0;
-    static void TitaPhysicsControl(const mjModel* model, mjData* data);
+    static void PhysicsControl(const mjModel* model, mjData* data);
 
     // joystick
     std::unique_ptr<Joystick> sys_js;

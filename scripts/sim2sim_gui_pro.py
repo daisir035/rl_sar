@@ -474,7 +474,6 @@ class Sim2SimGUIPro(QMainWindow):
             return
         self.populate_scenes(robot_name)
         self.populate_policies(robot_name)
-        self.btn_generate_terrain.setEnabled(robot_name != "tita")
 
     def populate_policies(self, robot_name):
         self.policy_combo.blockSignals(True)
@@ -583,9 +582,6 @@ class Sim2SimGUIPro(QMainWindow):
 
     def populate_scenes(self, robot_name):
         self.scene_combo.clear()
-        if robot_name == "tita":
-            self.scene_combo.addItem("scene")
-            return
         mjcf_dir = os.path.join(
             PROJECT_ROOT, "src", "rl_sar_zoo", f"{robot_name}_description", "mjcf"
         )

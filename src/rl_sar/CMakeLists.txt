@@ -26,14 +26,13 @@ find_package(Threads REQUIRED)
 find_package(yaml-cpp REQUIRED)
 find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 include_directories(include fsm_robot library/core/rl_sdk library/core/observation_buffer
-    library/core/inference_runtime library/core/motion_loader library/core/vector_math
+    library/core/inference_runtime library/core/vector_math
     library/core/fsm library/core/logger library/core/loop)
 add_library(inference_runtime library/core/inference_runtime/inference_runtime.cpp)
 target_link_libraries(inference_runtime PUBLIC onnxruntime_prebuilt)
 add_library(observation_buffer library/core/observation_buffer/observation_buffer.cpp)
-add_library(motion_loader library/core/motion_loader/motion_loader.cpp)
 add_library(rl_sdk library/core/rl_sdk/rl_sdk.cpp)
-target_link_libraries(rl_sdk PUBLIC inference_runtime observation_buffer motion_loader yaml-cpp TBB::tbb Threads::Threads OpenSSL::Crypto)
+target_link_libraries(rl_sdk PUBLIC inference_runtime observation_buffer yaml-cpp TBB::tbb Threads::Threads OpenSSL::Crypto)
 enable_testing()
 add_executable(test_loop test/test_loop.cpp)
 target_link_libraries(test_loop Threads::Threads)

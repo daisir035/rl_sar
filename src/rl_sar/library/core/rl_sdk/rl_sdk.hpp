@@ -24,7 +24,6 @@
 #include "vector_math.hpp"
 #include "inference_runtime.hpp"
 #include "logger.hpp"
-#include "motion_loader.hpp"
 
 template <typename T>
 struct RobotCommand
@@ -120,11 +119,6 @@ struct Control
     float y = 0.0f;
     float yaw = 0.0f;
     bool navigation_mode = false;
-
-    static std::array<float, 3> JoystickCommand(float ly, float lx, float rx, bool left_stick_yaw)
-    {
-        return {ly, left_stick_yaw ? 0.0f : lx, left_stick_yaw ? lx : rx};
-    }
 
     void SetKeyboard(Input::Keyboard keyboad)
     {
@@ -256,11 +250,6 @@ public:
     void UpdateBasicWalkPhase(double elapsed_seconds);
     std::vector<float> processed_commands = {0, 0, 0};
     void UpdateBasicWalkCommands(const std::vector<float>& velocity_commands);
-    float motion_length = 0.0;
-    int InverseJointMapping(int idx) const;
-
-    // Motion tracking (for mimic/dance tasks)
-    std::unique_ptr<MotionLoader> motion_loader;
 
     // protect func
     void TorqueProtect(const std::vector<float> &origin_output_dof_tau);
