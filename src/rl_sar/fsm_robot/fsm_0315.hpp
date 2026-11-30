@@ -92,10 +92,12 @@ public:
     RLFSMStateGetUp(RL *rl) : RLFSMState(*rl, "RLFSMStateGetUp") {}
 
     float percent_getup = 0.0f;
+    std::string requested_state;
 
     void Enter() override
     {
         percent_getup = 0.0f;
+        requested_state.clear();
         rl.now_state = *fsm_state;
         rl.start_state = rl.now_state;
     }
@@ -110,21 +112,20 @@ public:
 
     std::string CheckChange() override
     {
-        if (rl.control.current_keyboard == Input::Keyboard::P || rl.control.current_gamepad == Input::Gamepad::LB_X)
+        if (rl.control.current_keyboard == Input::Keyboard::P || rl.control.current_gamepad == Input::Gamepad::LB_X ||
+            rl.control.current_gamepad == Input::Gamepad::Y)
         {
             return "RLFSMStatePassive";
         }
-        if (percent_getup >= 1.0f)
-        {
-            if (rl.control.current_keyboard == Input::Keyboard::Num1 || rl.control.current_gamepad == Input::Gamepad::RB_DPadUp)
-            {
-                return "RLFSMStateRLLocomotion";
-            }
-            else if (rl.control.current_keyboard == Input::Keyboard::Num9 || rl.control.current_gamepad == Input::Gamepad::B)
-            {
-                return "RLFSMStateGetDown";
-            }
-        }
+        // Keep the latest mode request until the stand-up interpolation finishes.
+        if (rl.control.current_keyboard == Input::Keyboard::Num1 ||
+            rl.control.current_gamepad == Input::Gamepad::X ||
+            rl.control.current_gamepad == Input::Gamepad::RB_DPadUp)
+            requested_state = "RLFSMStateRLLocomotion";
+        if (rl.control.current_keyboard == Input::Keyboard::Num9 || rl.control.current_gamepad == Input::Gamepad::B)
+            requested_state = "RLFSMStateGetDown";
+        if (percent_getup >= 1.0f && !requested_state.empty())
+            return requested_state;
         return state_name_;
     }
 };
@@ -151,7 +152,8 @@ public:
 
     std::string CheckChange() override
     {
-        if (rl.control.current_keyboard == Input::Keyboard::P || rl.control.current_gamepad == Input::Gamepad::LB_X)
+        if (rl.control.current_keyboard == Input::Keyboard::P || rl.control.current_gamepad == Input::Gamepad::LB_X ||
+            rl.control.current_gamepad == Input::Gamepad::Y)
         {
             return "RLFSMStatePassive";
         }
@@ -205,7 +207,8 @@ public:
 
     std::string CheckChange() override
     {
-        if (rl.control.current_keyboard == Input::Keyboard::P || rl.control.current_gamepad == Input::Gamepad::LB_X)
+        if (rl.control.current_keyboard == Input::Keyboard::P || rl.control.current_gamepad == Input::Gamepad::LB_X ||
+            rl.control.current_gamepad == Input::Gamepad::Y)
         {
             return "RLFSMStatePassive";
         }

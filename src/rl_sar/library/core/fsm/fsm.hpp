@@ -64,18 +64,7 @@ public:
         if (!current_state_)
             return;
 
-        if (mode_ == Mode::NORMAL)
-        {
-            current_state_->Run();
-            std::string next = current_state_->CheckChange();
-            if (next != current_state_->GetStateName())
-            {
-                mode_ = Mode::CHANGE;
-                next_state_ = states_.at(next);
-                std::cout << std::endl << LOGGER::NOTE << "[FSM] Switch from " << current_state_->GetStateName() << " to " << next_state_->GetStateName() << std::endl;
-            }
-        }
-        else if (mode_ == Mode::CHANGE)
+        if (mode_ == Mode::CHANGE)
         {
             current_state_->Exit();
             previous_state_ = current_state_;
@@ -90,8 +79,11 @@ public:
             }
 
             mode_ = Mode::NORMAL;
-            current_state_->Run();
         }
+        current_state_->Run();
+        const std::string next = current_state_->CheckChange();
+        if (next != current_state_->GetStateName())
+            RequestStateChange(next);
     }
 
     enum class Mode

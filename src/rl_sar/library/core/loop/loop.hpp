@@ -29,6 +29,11 @@ public:
     LoopFunc(const std::string &name, float period, std::function<void()> func, int bindCPU = -1)
         : _name(name), _period(period), _func(func), _bindCPU(bindCPU), _running(false) {}
 
+    ~LoopFunc()
+    {
+        if (_thread.joinable()) shutdown();
+    }
+
     void start()
     {
         _running = true;
@@ -43,7 +48,6 @@ public:
         {
             _thread = std::thread(&LoopFunc::loop, this);
         }
-        _thread.detach();
     }
 
     void shutdown()
