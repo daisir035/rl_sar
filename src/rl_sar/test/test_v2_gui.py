@@ -22,7 +22,6 @@ with tempfile.TemporaryDirectory() as directory:
         (folder / 'ignored.pt').touch()
     gui.PROJECT_ROOT = str(root)
     window = gui.Sim2SimGUIPro()
-    assert [window.robot_combo.itemText(i) for i in range(window.robot_combo.count())] == ['0315']
     assert [window.policy_combo.itemText(i) for i in range(window.policy_combo.count())] == ['basic_walk', 'dreamwaq']
     assert window.model_combo.currentText() == 'walk.onnx'
     assert window.model_combo.count() == 1

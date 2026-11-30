@@ -1,578 +1,243 @@
 #!/usr/bin/env python3
-"""
-rl_sar Sim2Sim Launcher GUI Pro
+"""rl_sar Sim2Sim launcher for the 0315: build, pick scene/Slot/model, run rl_sim_mujoco.
 
-Tab-based integrated workspace:
-  - Build & Config: compile, robot/scene/policy selection, launch simulation
-  - Remote Control: embedded web view for UDP bridge joystick
-  - Log: build & simulation output
-
-The MuJoCo viewer opens as a separate GLFW window and is auto-tiled
-next to this GUI via X11 window management (python-xlib).
+The MuJoCo viewer opens in its own window. With remote control enabled, the UDP bridge starts with the
+simulation; Open Remote Page shows its joystick page in the browser.
 """
 
 import os
-import sys
-import xml.etree.ElementTree as ET
+import random
+import re
 import signal
 import subprocess
-import time
-import threading
-import re
+import sys
+import webbrowser
+import xml.etree.ElementTree as ET
 
+from PyQt5.QtCore import QProcess
+from PyQt5.QtGui import QColor, QFont, QIcon, QTextCharFormat, QTextCursor
 from PyQt5.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QGroupBox, QComboBox, QPushButton, QTextEdit, QLabel, QStatusBar,
-    QCheckBox, QTabWidget, QSplitter, QSizePolicy, QMessageBox,
-    QSpinBox
+    QApplication, QCheckBox, QComboBox, QGroupBox, QHBoxLayout, QLabel, QMainWindow, QPushButton, QSpinBox,
+    QStatusBar, QTextEdit, QVBoxLayout, QWidget,
 )
-from PyQt5.QtCore import Qt, QProcess, QTimer, QUrl
-from PyQt5.QtGui import QFont, QTextCursor, QIcon, QColor, QTextCharFormat
-from PyQt5.QtWebEngineWidgets import QWebEngineView, QWebEnginePage
-
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-# Robots that have MuJoCo mjcf/ descriptions
-MUJOCO_ROBOTS = {"0315"}
-
+ROBOT = "0315"
+SLOTS = ("basic_walk", "dreamwaq")
 FLASK_PORT = 5000
+TERRAIN_PRESETS = ["flat", "stairs", "suspend_stairs", "slope", "rough_ground", "obstacles", "perlin_hfield",
+                   "image_hfield", "mixed", "extreme"]
 
+CYAN, GREEN, YELLOW, RED, MAGENTA = (QColor(17, 168, 205), QColor(35, 209, 139), QColor(245, 245, 67),
+                                     QColor(241, 76, 76), QColor(188, 63, 188))
 
-# ──────────────────────────────────────────────────────────────
-#  Log panel
-# ──────────────────────────────────────────────────────────────
 
 class LogPanel(QTextEdit):
-    """Read-only log with auto-scroll and ANSI color support."""
+    """Read-only log that renders ANSI SGR colours."""
 
-    # Standard ANSI 16-color palette
     _ANSI_COLORS = {
-        30: QColor(0, 0, 0),       # black
-        31: QColor(205, 49, 49),    # red
-        32: QColor(13, 188, 121),   # green
-        33: QColor(229, 229, 16),   # yellow
-        34: QColor(36, 114, 200),   # blue
-        35: QColor(188, 63, 188),   # magenta
-        36: QColor(17, 168, 205),   # cyan
-        37: QColor(229, 229, 229),  # white
-        90: QColor(102, 102, 102),  # bright black (gray)
-        91: QColor(241, 76, 76),    # bright red
-        92: QColor(35, 209, 139),   # bright green
-        93: QColor(245, 245, 67),   # bright yellow
-        94: QColor(59, 142, 234),   # bright blue
-        95: QColor(214, 112, 214),  # bright magenta
-        96: QColor(41, 184, 219),   # bright cyan
-        97: QColor(255, 255, 255),  # bright white
+        30: QColor(0, 0, 0), 31: QColor(205, 49, 49), 32: QColor(13, 188, 121), 33: QColor(229, 229, 16),
+        34: QColor(36, 114, 200), 35: QColor(188, 63, 188), 36: QColor(17, 168, 205), 37: QColor(229, 229, 229),
+        90: QColor(102, 102, 102), 91: RED, 92: GREEN, 93: YELLOW, 94: QColor(59, 142, 234),
+        95: QColor(214, 112, 214), 96: QColor(41, 184, 219), 97: QColor(255, 255, 255),
     }
+    _ANSI_RE = re.compile(r"\x1b\[([0-9;]*)m")
 
-    _ANSI_RE = re.compile(r'\x1b\[([0-9;]*)m')
-
-    def __init__(self, max_height=None, parent=None):
-        super().__init__(parent)
+    def __init__(self):
+        super().__init__()
         self.setReadOnly(True)
         self.setFont(QFont("Monospace", 9))
-        if max_height:
-            self.setMaximumHeight(max_height)
-        self._current_fmt = QTextCharFormat()
+        self._fmt = QTextCharFormat()
 
     def append_log(self, text):
-        """Append text, interpreting ANSI color escape codes."""
-        self.moveCursor(QTextCursor.End)
         pos = 0
-        for m in self._ANSI_RE.finditer(text):
-            # Insert plain text before this escape
-            if m.start() > pos:
-                self._insert_colored(text[pos:m.start()])
-            # Parse SGR parameters
-            codes = m.group(1)
-            if codes == '' or codes == '0':
-                self._current_fmt = QTextCharFormat()
-            else:
-                for code_str in codes.split(';'):
-                    try:
-                        code = int(code_str)
-                    except ValueError:
-                        continue
-                    if code == 0:
-                        self._current_fmt = QTextCharFormat()
-                    elif code == 1:
-                        self._current_fmt.setFontWeight(QFont.Bold)
-                    elif code in self._ANSI_COLORS:
-                        self._current_fmt.setForeground(self._ANSI_COLORS[code])
-            pos = m.end()
-        # Remaining text after last escape
-        if pos < len(text):
-            self._insert_colored(text[pos:])
-        self.moveCursor(QTextCursor.End)
-
-    def _insert_colored(self, text):
-        if self._current_fmt.isValid() and self._current_fmt != QTextCharFormat():
-            cursor = self.textCursor()
-            cursor.setCharFormat(self._current_fmt)
-            cursor.insertText(text)
-        else:
-            self.insertPlainText(text)
+        for match in self._ANSI_RE.finditer(text):
+            self._insert(text[pos:match.start()], self._fmt)
+            for code in (int(c) for c in match.group(1).split(";") if c.isdigit()) if match.group(1) else [0]:
+                if code == 0:
+                    self._fmt = QTextCharFormat()
+                elif code == 1:
+                    self._fmt.setFontWeight(QFont.Bold)
+                elif code in self._ANSI_COLORS:
+                    self._fmt.setForeground(self._ANSI_COLORS[code])
+            pos = match.end()
+        self._insert(text[pos:], self._fmt)
 
     def append_log_colored(self, text, color):
-        """Append text with an explicit QColor."""
         fmt = QTextCharFormat()
         fmt.setForeground(color)
-        self.moveCursor(QTextCursor.End)
-        cursor = self.textCursor()
-        cursor.setCharFormat(fmt)
-        cursor.insertText(text)
-        self.moveCursor(QTextCursor.End)
+        self._insert(text, fmt)
+
+    def _insert(self, text, fmt):
+        if text:
+            self.moveCursor(QTextCursor.End)
+            self.textCursor().insertText(text, fmt)
+            self.moveCursor(QTextCursor.End)
 
     def clear_log(self):
         self.clear()
-        self._current_fmt = QTextCharFormat()
+        self._fmt = QTextCharFormat()
 
-
-# ──────────────────────────────────────────────────────────────
-#  X11 window tiling helper
-# ──────────────────────────────────────────────────────────────
-
-class WindowTiler:
-    """Use python-xlib to find and move the MuJoCo GLFW window."""
-
-    @staticmethod
-    def find_window_by_title(keyword, timeout=10):
-        """Poll for a window whose title contains *keyword*."""
-        try:
-            from Xlib import display as xdisplay
-        except ImportError:
-            return None
-
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            try:
-                d = xdisplay.Display()
-                root = d.screen().root
-                tree = root.query_tree()
-                for w in tree.children:
-                    try:
-                        name = w.get_wm_name() or ""
-                        if keyword.lower() in name.lower():
-                            return w
-                    except Exception:
-                        continue
-                d.close()
-            except Exception:
-                pass
-            time.sleep(0.5)
-        return None
-
-    @staticmethod
-    def tile_gui_and_mujoco(gui_window_id, mujoco_w, width_ratio=0.45):
-        """Place MuJoCo window to the right of the GUI."""
-        try:
-            from Xlib import display as xdisplay
-            from Xlib import X as Xlib_X
-
-            d = xdisplay.Display()
-            root = d.screen().root
-            geom = root.get_geometry()
-
-            screen_w = geom.width
-            screen_h = geom.height
-
-            gui_w = int(screen_w * width_ratio)
-            mujoco_x = gui_w
-            mujoco_w_val = screen_w - gui_w
-
-            # Move MuJoCo window
-            mujoco_w.configure(
-                x=mujoco_x, y=0,
-                width=mujoco_w_val, height=screen_h - 40
-            )
-            d.sync()
-            d.close()
-            return True
-        except Exception as e:
-            print(f"[WindowTiler] Failed: {e}")
-            return False
-
-
-# ──────────────────────────────────────────────────────────────
-#  Main window
-# ──────────────────────────────────────────────────────────────
 
 class Sim2SimGUIPro(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("rl_sar Sim2Sim Pro")
-        self.setMinimumSize(900, 750)
+        self.setWindowTitle("rl_sar Sim2Sim (0315)")
+        self.setMinimumSize(820, 680)
+        self.build_process = self.sim_process = self.bridge_process = None
 
-        self.build_process = None
-        self.sim_process = None
-        self.bridge_process = None
-        self._mujoco_window = None
-
-        # ── Central widget with tabs ──
         central = QWidget()
         self.setCentralWidget(central)
-        root_layout = QVBoxLayout(central)
-        root_layout.setContentsMargins(4, 4, 4, 4)
+        layout = QVBoxLayout(central)
+        layout.addWidget(self._build_group())
+        layout.addWidget(self._terrain_group())
+        layout.addWidget(self._simulation_group())
 
-        self.tabs = QTabWidget()
-        root_layout.addWidget(self.tabs)
+        log_bar = QHBoxLayout()
+        log_bar.addWidget(QLabel("Log"))
+        log_bar.addStretch()
+        btn_clear = QPushButton("Clear")
+        btn_clear.clicked.connect(lambda: self.log.clear_log())
+        log_bar.addWidget(btn_clear)
+        layout.addLayout(log_bar)
+        self.log = LogPanel()
+        layout.addWidget(self.log, 1)
 
-        self._build_tab_config()
-        self._build_tab_remote()
-        self._build_tab_log()
-
-        # ── Status bar ──
         self.status_bar = QStatusBar()
         self.setStatusBar(self.status_bar)
         self.status_bar.showMessage("Ready")
 
-        # ── Initial populate ──
-        self.populate_robots()
         self._check_binary()
+        self.populate_scenes()
+        self.populate_policies()
 
-    # ──────────────────────────────────────────────────────────
-    #  Tab 1: Build & Config
-    # ──────────────────────────────────────────────────────────
-
-    def _build_tab_config(self):
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-
-        # --- Build section ---
-        build_group = QGroupBox("Build")
-        bl = QHBoxLayout()
-        bl.addWidget(QLabel("Mode:"))
-        self.build_mode_combo = QComboBox()
-        self.build_mode_combo.addItems(["-mj (V2)"])
-        bl.addWidget(self.build_mode_combo)
-
+    def _build_group(self):
+        group = QGroupBox("Build")
+        row = QHBoxLayout(group)
         self.btn_build = QPushButton("Build")
         self.btn_build.setShortcut("Ctrl+B")
         self.btn_build.clicked.connect(self.start_build)
-        bl.addWidget(self.btn_build)
-
+        row.addWidget(self.btn_build)
         self.btn_clean = QPushButton("Clean")
         self.btn_clean.clicked.connect(self.start_clean)
-        bl.addWidget(self.btn_clean)
+        row.addWidget(self.btn_clean)
+        self.lbl_binary = QLabel()
+        row.addWidget(self.lbl_binary)
+        row.addStretch()
+        return group
 
-        self.btn_open_dir = QPushButton("Open Project Dir")
-        self.btn_open_dir.clicked.connect(lambda: self._xdg_open(PROJECT_ROOT))
-        bl.addWidget(self.btn_open_dir)
-        build_group.setLayout(bl)
-        layout.addWidget(build_group)
-
-        # --- Build log (compact) ---
-        self.build_log = LogPanel(max_height=100)
-        layout.addWidget(self.build_log)
-
-        # --- Terrain generation ---
-        terrain_group = QGroupBox("Terrain Generation")
-        tl = QHBoxLayout()
-        tl.addWidget(QLabel("Preset:"))
+    def _terrain_group(self):
+        group = QGroupBox("Terrain Generation")
+        row = QHBoxLayout(group)
+        row.addWidget(QLabel("Preset:"))
         self.terrain_preset_combo = QComboBox()
-        self.terrain_preset_combo.addItems([
-            "flat", "stairs", "suspend_stairs", "slope", "rough_ground",
-            "obstacles", "perlin_hfield", "image_hfield", "mixed", "extreme"
-        ])
-        self.terrain_preset_combo.setToolTip("Select terrain type to generate")
-        tl.addWidget(self.terrain_preset_combo, 1)
-
-        tl.addWidget(QLabel("Seed:"))
+        self.terrain_preset_combo.addItems(TERRAIN_PRESETS)
+        row.addWidget(self.terrain_preset_combo, 1)
+        row.addWidget(QLabel("Seed:"))
         self.terrain_seed_spin = QSpinBox()
         self.terrain_seed_spin.setRange(0, 999999)
         self.terrain_seed_spin.setValue(42)
         self.terrain_seed_spin.setSpecialValueText("Random")
-        tl.addWidget(self.terrain_seed_spin)
+        row.addWidget(self.terrain_seed_spin)
+        btn_generate = QPushButton("Generate")
+        btn_generate.setShortcut("Ctrl+G")
+        btn_generate.clicked.connect(self._generate_terrain)
+        row.addWidget(btn_generate)
+        return group
 
-        self.btn_generate_terrain = QPushButton("Generate")
-        self.btn_generate_terrain.setToolTip("Generate terrain scene XML (Ctrl+G)")
-        self.btn_generate_terrain.setShortcut("Ctrl+G")
-        self.btn_generate_terrain.clicked.connect(self._generate_terrain)
-        tl.addWidget(self.btn_generate_terrain)
+    def _simulation_group(self):
+        group = QGroupBox("Simulation")
+        column = QVBoxLayout(group)
 
-        self.lbl_terrain_status = QLabel("")
-        self.lbl_terrain_status.setStyleSheet("color: #4CAF50; font-size: 11px;")
-        tl.addWidget(self.lbl_terrain_status)
-        terrain_group.setLayout(tl)
-        layout.addWidget(terrain_group)
-
-        # --- Simulation config ---
-        sim_group = QGroupBox("Simulation")
-        sl = QVBoxLayout()
-
-        row1 = QHBoxLayout()
-        row1.addWidget(QLabel("Robot:"))
-        self.robot_combo = QComboBox()
-        self.robot_combo.currentTextChanged.connect(self.on_robot_changed)
-        row1.addWidget(self.robot_combo, 1)
-
-        row1.addWidget(QLabel("Scene:"))
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Scene:"))
         self.scene_combo = QComboBox()
-        row1.addWidget(self.scene_combo, 1)
-
-        self.btn_refresh = QPushButton("Refresh")
-        self.btn_refresh.setShortcut("Ctrl+R")
-        self.btn_refresh.clicked.connect(self.populate_robots)
-        row1.addWidget(self.btn_refresh)
-        sl.addLayout(row1)
-
-        # Policy & Model row
-        row_pol = QHBoxLayout()
-        row_pol.addWidget(QLabel("Policy:"))
+        row.addWidget(self.scene_combo, 2)
+        row.addWidget(QLabel("Slot:"))
         self.policy_combo = QComboBox()
-        self.policy_combo.currentTextChanged.connect(self.on_policy_changed)
-        row_pol.addWidget(self.policy_combo, 1)
-
-        row_pol.addWidget(QLabel("Model:"))
+        self.policy_combo.currentTextChanged.connect(self.populate_models)
+        row.addWidget(self.policy_combo, 1)
+        row.addWidget(QLabel("Model:"))
         self.model_combo = QComboBox()
-        self.model_combo.currentTextChanged.connect(self._on_model_changed)
-        row_pol.addWidget(self.model_combo, 1)
-        sl.addLayout(row_pol)
+        row.addWidget(self.model_combo, 3)
+        column.addLayout(row)
 
-        # Info
-        info_row = QHBoxLayout()
-        self.lbl_model_status = QLabel("Model: —")
-        self.lbl_model_status.setStyleSheet("color: #888; font-size: 11px;")
-        info_row.addWidget(self.lbl_model_status)
-
-        self.lbl_binary = QLabel("Binary: checking...")
-        self.lbl_binary.setStyleSheet("font-size: 11px;")
-        info_row.addWidget(self.lbl_binary)
-        sl.addLayout(info_row)
-
-        # Remote control toggle
-        ctrl_row = QHBoxLayout()
-        self.chk_bridge = QCheckBox("Enable Remote Control (auto-start bridge)")
+        row = QHBoxLayout()
+        self.chk_bridge = QCheckBox("Remote control (UDP bridge)")
         self.chk_bridge.setChecked(True)
-        ctrl_row.addWidget(self.chk_bridge)
-
-        ctrl_row.addWidget(QLabel("Target:"))
+        row.addWidget(self.chk_bridge)
+        row.addWidget(QLabel("Target:"))
         self.bridge_host_combo = QComboBox()
         self.bridge_host_combo.setEditable(True)
         self.bridge_host_combo.addItems(["127.0.0.1", "0.0.0.0"])
-        self.bridge_host_combo.setMaximumWidth(160)
-        ctrl_row.addWidget(self.bridge_host_combo)
-        sl.addLayout(ctrl_row)
+        row.addWidget(self.bridge_host_combo)
+        btn_remote = QPushButton("Open Remote Page")
+        btn_remote.clicked.connect(lambda: webbrowser.open(f"http://127.0.0.1:{FLASK_PORT}/"))
+        row.addWidget(btn_remote)
+        row.addStretch()
+        column.addLayout(row)
 
-        # Start / Stop
-        row2 = QHBoxLayout()
+        row = QHBoxLayout()
         self.btn_start_sim = QPushButton("Start Simulation")
         self.btn_start_sim.setShortcut("Ctrl+Return")
-        self.btn_start_sim.setStyleSheet(
-            "QPushButton { background-color: #4CAF50; color: white; font-weight: bold; padding: 8px; }"
-            "QPushButton:disabled { background-color: #666; }"
-        )
+        self.btn_start_sim.setStyleSheet("QPushButton { background-color: #4CAF50; color: white; font-weight: bold;"
+                                         " padding: 8px; } QPushButton:disabled { background-color: #666; }")
         self.btn_start_sim.clicked.connect(self.start_simulation)
-        row2.addWidget(self.btn_start_sim)
-
+        row.addWidget(self.btn_start_sim)
         self.btn_stop_sim = QPushButton("Stop Simulation")
         self.btn_stop_sim.setShortcut("Ctrl+Escape")
-        self.btn_stop_sim.setStyleSheet(
-            "QPushButton { background-color: #f44336; color: white; font-weight: bold; padding: 8px; }"
-            "QPushButton:disabled { background-color: #666; }"
-        )
+        self.btn_stop_sim.setStyleSheet("QPushButton { background-color: #f44336; color: white; font-weight: bold;"
+                                        " padding: 8px; } QPushButton:disabled { background-color: #666; }")
         self.btn_stop_sim.clicked.connect(self.stop_simulation)
         self.btn_stop_sim.setEnabled(False)
-        row2.addWidget(self.btn_stop_sim)
-        sl.addLayout(row2)
+        row.addWidget(self.btn_stop_sim)
+        column.addLayout(row)
+        return group
 
-        sim_group.setLayout(sl)
-        layout.addWidget(sim_group)
+    # Scenes, Slots and models
 
-        self.tabs.addTab(tab, "Build && Config")
+    def _policy_dir(self, slot=""):
+        return os.path.join(PROJECT_ROOT, "policy", ROBOT, slot)
 
-    # ──────────────────────────────────────────────────────────
-    #  Tab 2: Remote Control (embedded web view)
-    # ──────────────────────────────────────────────────────────
-
-    def _build_tab_remote(self):
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-        layout.setContentsMargins(0, 0, 0, 0)
-
-        # Toolbar
-        toolbar = QHBoxLayout()
-        self.btn_reload_remote = QPushButton("Reload")
-        self.btn_reload_remote.clicked.connect(self._reload_remote_view)
-        toolbar.addWidget(self.btn_reload_remote)
-
-        self.lbl_remote_url = QLabel(f"http://127.0.0.1:{FLASK_PORT}/")
-        self.lbl_remote_url.setStyleSheet("color: #888; font-size: 11px;")
-        toolbar.addWidget(self.lbl_remote_url)
-        toolbar.addStretch()
-
-        self.lbl_remote_status = QLabel("Bridge: not running")
-        self.lbl_remote_status.setStyleSheet("color: #e94560; font-size: 11px;")
-        toolbar.addWidget(self.lbl_remote_status)
-
-        layout.addLayout(toolbar)
-
-        # WebEngine view
-        self.web_view = QWebEngineView()
-        # Suppress noisy JS console messages
-        page = QWebEnginePage(self.web_view)
-        self.web_view.setPage(page)
-        self.web_view.setUrl(QUrl("about:blank"))
-        layout.addWidget(self.web_view, 1)
-
-        self.tabs.addTab(tab, "Remote Control")
-
-    # ──────────────────────────────────────────────────────────
-    #  Tab 3: Log
-    # ──────────────────────────────────────────────────────────
-
-    def _build_tab_log(self):
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-        layout.setContentsMargins(0, 0, 0, 0)
-
-        toolbar = QHBoxLayout()
-        btn_clear = QPushButton("Clear Log")
-        btn_clear.clicked.connect(lambda: self.sim_log.clear_log())
-        toolbar.addWidget(btn_clear)
-        toolbar.addStretch()
-        layout.addLayout(toolbar)
-
-        self.sim_log = LogPanel()
-        layout.addWidget(self.sim_log)
-
-        self.tabs.addTab(tab, "Log")
-
-    # ──────────────────────────────────────────────────────────
-    #  Robot / scene scanning
-    # ──────────────────────────────────────────────────────────
-
-    def populate_robots(self):
-        policy_dir = os.path.join(PROJECT_ROOT, "policy")
-        if not os.path.isdir(policy_dir):
-            return
-        robots = sorted([
-            d for d in os.listdir(policy_dir)
-            if os.path.isdir(os.path.join(policy_dir, d)) and d in MUJOCO_ROBOTS
-        ])
-        self.robot_combo.blockSignals(True)
-        self.robot_combo.clear()
-        self.robot_combo.addItems(robots)
-        self.robot_combo.blockSignals(False)
-        if robots:
-            self.on_robot_changed(robots[0])
-
-    def on_robot_changed(self, robot_name):
-        if not robot_name:
-            return
-        self.populate_scenes(robot_name)
-        self.populate_policies(robot_name)
-
-    def populate_policies(self, robot_name):
-        self.policy_combo.blockSignals(True)
+    def populate_policies(self):
         self.policy_combo.clear()
-        policy_dir = os.path.join(PROJECT_ROOT, "policy", robot_name)
-        if os.path.isdir(policy_dir):
-            policies = sorted([
-                d for d in os.listdir(policy_dir)
-                if os.path.isdir(os.path.join(policy_dir, d))
-                and os.path.isfile(os.path.join(policy_dir, d, "config.yaml"))
-                and robot_name == "0315" and d in ("basic_walk", "dreamwaq")
-            ])
-            self.policy_combo.addItems(policies)
-        self.policy_combo.blockSignals(False)
-        if self.policy_combo.count() > 0:
-            self.on_policy_changed(self.policy_combo.currentText())
+        self.policy_combo.addItems([s for s in SLOTS if os.path.isfile(os.path.join(self._policy_dir(s), "config.yaml"))])
 
-    def on_policy_changed(self, policy_name):
-        robot_name = self.robot_combo.currentText()
-        if not robot_name or not policy_name:
-            self.model_combo.clear()
-            return
-        self.populate_models(robot_name, policy_name)
-
-    def populate_models(self, robot_name, policy_name):
-        self.model_combo.blockSignals(True)
+    def populate_models(self, slot):
         self.model_combo.clear()
-        policy_dir = os.path.join(PROJECT_ROOT, "policy", robot_name, policy_name)
-        if os.path.isdir(policy_dir):
-            # Read current model_name from config.yaml
-            current_model = self._read_config_model_name(policy_dir)
-            # Scan for .pt and .onnx files
-            all_files = sorted([
-                f for f in os.listdir(policy_dir)
-                if f.endswith(".onnx")
-                and os.path.isfile(os.path.join(policy_dir, f))
-            ])
-            self.model_combo.addItems(all_files)
-            # Select the one currently in config.yaml
-            if current_model and current_model in all_files:
-                idx = all_files.index(current_model)
-                self.model_combo.setCurrentIndex(idx)
-            elif all_files:
-                self.model_combo.setCurrentIndex(0)
-        self.model_combo.blockSignals(False)
-        self._update_model_status()
-
-    def _read_config_model_name(self, policy_dir):
-        config_path = os.path.join(policy_dir, "config.yaml")
-        if not os.path.isfile(config_path):
-            return None
-        try:
-            with open(config_path, "r") as f:
-                content = f.read()
-            m = re.search(r'model_name\s*:\s*["\']?([^"\'\n]+)', content)
-            if m:
-                return m.group(1).strip()
-        except Exception:
-            pass
-        return None
-
-    def _on_model_changed(self, model_name):
-        self._update_model_status()
-
-    def _update_model_status(self):
-        model = self.model_combo.currentText()
-        self.lbl_model_status.setText(f"Model: {model}" if model else "Model: (none)")
+        if not slot:
+            return
+        folder = self._policy_dir(slot)
+        self.model_combo.addItems(sorted(f for f in os.listdir(folder) if f.endswith(".onnx")))
+        with open(os.path.join(folder, "config.yaml")) as f:
+            selected = re.search(r"model_name\s*:\s*[\"']?([^\"'\n]+)", f.read())
+        if selected:
+            self.model_combo.setCurrentText(selected.group(1).strip())
 
     def _apply_model_selection(self):
-        policy = self.policy_combo.currentText()
-        if self.robot_combo.currentText() != "0315" or policy not in ("basic_walk", "dreamwaq"):
-            return False
         try:
             from select_model import select_model
-            model = self.model_combo.currentText()
-            if not model:
-                return False
-            select_model(policy, model, root=PROJECT_ROOT)
+            select_model(self.policy_combo.currentText(), self.model_combo.currentText(), root=PROJECT_ROOT)
             return True
         except Exception as error:
-            self.sim_log.append_log_colored(f"Model rejected: {error}\n", QColor(241, 76, 76))
+            self.log.append_log_colored(f"Model rejected: {error}\n", RED)
             return False
 
-    def populate_scenes(self, robot_name):
+    def populate_scenes(self):
         self.scene_combo.clear()
-        mjcf_dir = os.path.join(
-            PROJECT_ROOT, "src", "rl_sar_zoo", f"{robot_name}_description", "mjcf"
-        )
+        mjcf_dir = os.path.join(PROJECT_ROOT, "src", "rl_sar_zoo", f"{ROBOT}_description", "mjcf")
         if not os.path.isdir(mjcf_dir):
             return
-        scenes = []
-        for xml_file in sorted(os.listdir(mjcf_dir)):
-            if not xml_file.endswith(".xml"):
-                continue
-            name = xml_file[:-4]
-            if name == robot_name:
-                continue
-            scenes.append(name)
+        scenes = [f[:-4] for f in sorted(os.listdir(mjcf_dir)) if f.endswith(".xml") and f[:-4] != ROBOT]
         for subdir in sorted(os.listdir(mjcf_dir)):
-            sub_path = os.path.join(mjcf_dir, subdir)
-            if not os.path.isdir(sub_path):
-                continue
-            for xml_file in sorted(os.listdir(sub_path)):
-                if xml_file.endswith(".xml"):
-                    scenes.append(f"{subdir}/{xml_file[:-4]}")
+            if os.path.isdir(os.path.join(mjcf_dir, subdir)):
+                scenes += [f"{subdir}/{f[:-4]}" for f in sorted(os.listdir(os.path.join(mjcf_dir, subdir)))
+                           if f.endswith(".xml")]
         for scene in scenes:
             path = os.path.join(mjcf_dir, scene + ".xml")
             try:
                 root = ET.parse(path).getroot()
-                includes_robot = any(os.path.basename(node.get("file", "")) == "0315.xml"
+                includes_robot = any(os.path.basename(node.get("file", "")) == f"{ROBOT}.xml"
                                      for node in root.findall("include"))
                 if not includes_robot and root.find(".//joint[@name='FL_hip_joint']") is None:
                     raise ValueError("not a 0315 robot scene")
@@ -583,200 +248,106 @@ class Sim2SimGUIPro(QMainWindow):
                         raise ValueError(result.stderr.strip() or result.stdout.strip())
                 self.scene_combo.addItem(scene)
             except (ET.ParseError, OSError, ValueError, subprocess.TimeoutExpired) as error:
-                self.sim_log.append_log_colored(f"Scene skipped: {scene}: {error}\n", QColor(245, 245, 67))
+                self.log.append_log_colored(f"Scene skipped: {scene}: {error}\n", YELLOW)
 
     def _generate_terrain(self):
-        """Generate terrain scene XML using terrain_generator.py."""
-        robot = self.robot_combo.currentText()
-        if not robot:
-            self.sim_log.append_log_colored("Error: select a robot first\n", QColor(241, 76, 76))
-            return
-
+        import importlib.util
         preset = self.terrain_preset_combo.currentText()
-        seed = self.terrain_seed_spin.value()
-        if seed == 0 and self.terrain_seed_spin.specialValueText() == "Random":
-            import random
-            seed = random.randint(1, 999999)
-
-        self.sim_log.append_log_colored(f">>> Generating terrain: {preset} (seed={seed}) for {robot}...\n", QColor(17, 168, 205))
-        self.status_bar.showMessage(f"Generating terrain: {preset}")
-
+        seed = self.terrain_seed_spin.value() or random.randint(1, 999999)
+        self.log.append_log_colored(f">>> Generating terrain: {preset} (seed={seed})\n", CYAN)
         try:
-            import importlib.util
             spec = importlib.util.spec_from_file_location(
-                "terrain_generator",
-                os.path.join(PROJECT_ROOT, "scripts", "terrain_generator.py")
-            )
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-
-            tg = mod.TerrainGenerator(robot)
-            tg.generate(preset, seed=seed)
-            output_name = f"scene_{preset}_s{seed}"
-            path = tg.save(output_name)
-
-            self.sim_log.append_log_colored(f">>> Terrain saved: {path}\n", QColor(35, 209, 139))
-            self.lbl_terrain_status.setText(f"Generated: {output_name}")
-            self.status_bar.showMessage("Terrain generated")
-
-            # Refresh scenes and select the newly generated one
-            self.populate_scenes(robot)
-            idx = self.scene_combo.findText(output_name)
-            if idx >= 0:
-                self.scene_combo.setCurrentIndex(idx)
-        except Exception as e:
-            self.sim_log.append_log_colored(f">>> Terrain generation failed: {e}\n", QColor(241, 76, 76))
+                "terrain_generator", os.path.join(PROJECT_ROOT, "scripts", "terrain_generator.py"))
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            generator = module.TerrainGenerator(ROBOT)
+            generator.generate(preset, seed=seed)
+            name = f"scene_{preset}_s{seed}"
+            self.log.append_log_colored(f">>> Terrain saved: {generator.save(name)}\n", GREEN)
+            self.populate_scenes()
+            self.scene_combo.setCurrentText(name)
+            self.status_bar.showMessage(f"Terrain generated: {name}")
+        except Exception as error:
+            self.log.append_log_colored(f">>> Terrain generation failed: {error}\n", RED)
             self.status_bar.showMessage("Terrain generation failed")
-            import traceback
-            self.sim_log.append_log(traceback.format_exc())
-
-    def _update_policy_info(self, robot_name):
-        policy_dir = os.path.join(PROJECT_ROOT, "policy", robot_name)
-        if not os.path.isdir(policy_dir):
-            self.lbl_policy.setText("Policy: (none)")
-            return
-        policies = []
-        for entry in sorted(os.listdir(policy_dir)):
-            full = os.path.join(policy_dir, entry)
-            if os.path.isdir(full) and os.path.isfile(os.path.join(full, "config.yaml")):
-                policies.append(entry)
-        self.lbl_policy.setText(f"Policy: {', '.join(policies)}" if policies else "Policy: (none)")
-
-    def _check_binary(self):
-        binary = self._binary_path()
-        if os.path.isfile(binary):
-            self.lbl_binary.setText(f"Binary: rl_sim_mujoco (found)")
-            self.lbl_binary.setStyleSheet("color: #4CAF50; font-size: 11px;")
-        else:
-            self.lbl_binary.setText(f"Binary: rl_sim_mujoco (NOT found, build first)")
-            self.lbl_binary.setStyleSheet("color: #f44336; font-size: 11px;")
 
     def _binary_path(self):
         return os.path.join(PROJECT_ROOT, "cmake_build", "bin", "rl_sim_mujoco")
 
-    # ──────────────────────────────────────────────────────────
-    #  Build
-    # ──────────────────────────────────────────────────────────
+    def _check_binary(self):
+        found = os.path.isfile(self._binary_path())
+        self.lbl_binary.setText("rl_sim_mujoco: found" if found else "rl_sim_mujoco: not built")
+        self.lbl_binary.setStyleSheet(f"color: {'#4CAF50' if found else '#f44336'};")
 
-    def _get_build_args(self):
-        return ["-mj"]
+    # Build
+
+    def _run_build(self, message, program, args, on_finished):
+        if self.build_process and self.build_process.state() != QProcess.NotRunning:
+            return
+        self.log.append_log_colored(f">>> {message}...\n", CYAN)
+        self.status_bar.showMessage(f"{message}...")
+        self.btn_build.setEnabled(False)
+        self.btn_clean.setEnabled(False)
+        self.build_process = self._process(lambda data: self.log.append_log(data))
+        self.build_process.finished.connect(on_finished)
+        self.build_process.start(program, args)
 
     def start_build(self):
-        if self.build_process and self.build_process.state() != QProcess.NotRunning:
-            return
-        self.build_log.clear_log()
-        self.build_log.append_log_colored(">>> Building...\n", QColor(17, 168, 205))
-        self.status_bar.showMessage("Building...")
-        self.btn_build.setEnabled(False)
-
-        self.build_process = QProcess(self)
-        self.build_process.setWorkingDirectory(PROJECT_ROOT)
-        self.build_process.setProcessChannelMode(QProcess.MergedChannels)
-        self.build_process.readyReadStandardOutput.connect(self._on_build_output)
-        self.build_process.finished.connect(self._on_build_finished)
-        self.build_process.start("bash", ["-c", "cmake -S src/rl_sar -B cmake_build -DUSE_CMAKE=ON -DUSE_MUJOCO=ON && cmake --build cmake_build -j2"])
-
-    def _on_build_output(self):
-        if self.build_process:
-            data = self.build_process.readAllStandardOutput().data().decode(errors="replace")
-            self.build_log.append_log(data)
-
-    def _on_build_finished(self, exit_code, exit_status):
-        self.btn_build.setEnabled(True)
-        self._check_binary()
-        if exit_code == 0:
-            self.build_log.append_log_colored("\n>>> Build succeeded!\n", QColor(35, 209, 139))
-            self.status_bar.showMessage("Build succeeded")
-        else:
-            self.build_log.append_log_colored(f"\n>>> Build failed (exit code: {exit_code})\n", QColor(241, 76, 76))
-            self.status_bar.showMessage("Build failed")
+        self._run_build("Building", "bash", ["-c", "cmake -S src/rl_sar -B cmake_build -DUSE_CMAKE=ON -DUSE_MUJOCO=ON"
+                                                   " && cmake --build cmake_build -j2"],
+                        lambda code, status: self._on_build_finished("Build", code, status))
 
     def start_clean(self):
-        if self.build_process and self.build_process.state() != QProcess.NotRunning:
-            return
-        self.build_log.clear_log()
-        self.build_log.append_log_colored(">>> Cleaning...\n", QColor(17, 168, 205))
-        self.status_bar.showMessage("Cleaning...")
-        self.btn_clean.setEnabled(False)
+        self._run_build("Cleaning", "cmake", ["--build", "cmake_build", "--target", "clean"],
+                        lambda code, status: self._on_build_finished("Clean", code, status))
 
-        self.build_process = QProcess(self)
-        self.build_process.setWorkingDirectory(PROJECT_ROOT)
-        self.build_process.setProcessChannelMode(QProcess.MergedChannels)
-        self.build_process.readyReadStandardOutput.connect(self._on_build_output)
-        self.build_process.finished.connect(self._on_clean_finished)
-        self.build_process.start("cmake", ["--build", "cmake_build", "--target", "clean"])
-
-    def _on_clean_finished(self, exit_code, exit_status):
+    def _on_build_finished(self, what, exit_code, exit_status):
+        self.btn_build.setEnabled(True)
         self.btn_clean.setEnabled(True)
         self._check_binary()
-        self._check_binary()
         if exit_code == 0 and exit_status == QProcess.NormalExit:
-            self.build_log.append_log_colored("\n>>> Clean done\n", QColor(35, 209, 139))
-            self.status_bar.showMessage("Clean done")
+            self.log.append_log_colored(f">>> {what} done\n", GREEN)
+            self.status_bar.showMessage(f"{what} done")
+            if what == "Build":
+                self.populate_scenes()
         else:
-            self.build_log.append_log_colored(f"\n>>> Clean failed (exit code: {exit_code})\n", QColor(241, 76, 76))
-            self.status_bar.showMessage("Clean failed")
+            self.log.append_log_colored(f">>> {what} failed (exit code {exit_code})\n", RED)
+            self.status_bar.showMessage(f"{what} failed")
 
-    # ──────────────────────────────────────────────────────────
-    #  Simulation
-    # ──────────────────────────────────────────────────────────
+    # Simulation and bridge
+
+    def _process(self, on_output):
+        process = QProcess(self)
+        process.setWorkingDirectory(PROJECT_ROOT)
+        process.setProcessChannelMode(QProcess.MergedChannels)
+        process.readyReadStandardOutput.connect(
+            lambda: on_output(process.readAllStandardOutput().data().decode(errors="replace")))
+        return process
 
     def start_simulation(self):
         if self.sim_process and self.sim_process.state() != QProcess.NotRunning:
             return
-
-        robot = self.robot_combo.currentText()
-        scene = self.scene_combo.currentText()
-        if not robot or not scene:
-            self.sim_log.append_log_colored("Error: select a robot and scene first\n", QColor(241, 76, 76))
-            self.tabs.setCurrentIndex(2)  # switch to log tab
+        scene, slot = self.scene_combo.currentText(), self.policy_combo.currentText()
+        if not scene or not os.path.isfile(self._binary_path()):
+            self.log.append_log_colored("Build first (Ctrl+B) and pick a scene\n", RED)
             return
-
-        binary = self._binary_path()
-        if not os.path.isfile(binary):
-            self.sim_log.append_log_colored(f"Error: binary not found: {binary}\n", QColor(241, 76, 76))
-            self.sim_log.append_log_colored("Please build first (Ctrl+B)\n", QColor(245, 245, 67))
-            self.tabs.setCurrentIndex(2)
-            return
-
-        # Apply selected model to config.yaml before launching
         if not self._apply_model_selection():
-            self.sim_log.append_log_colored("Warning: could not update config.yaml model_name\n", QColor(245, 245, 67))
             return
 
-        self.sim_log.clear_log()
-        self.sim_log.append_log_colored(f">>> Starting: {robot} / {scene}\n", QColor(35, 209, 139))
-        self.status_bar.showMessage(f"Running: {robot} / {scene}")
+        self.log.append_log_colored(f">>> Starting: {scene} / {slot} / {self.model_combo.currentText()}\n", GREEN)
+        self.status_bar.showMessage(f"Running: {scene} / {slot}")
         self.btn_start_sim.setEnabled(False)
         self.btn_stop_sim.setEnabled(True)
-
-        # Start bridge first if needed
         if self.chk_bridge.isChecked():
             self._start_bridge()
-
-        # Start MuJoCo binary
-        self.sim_process = QProcess(self)
-        self.sim_process.setWorkingDirectory(PROJECT_ROOT)
-        self.sim_process.setProcessChannelMode(QProcess.MergedChannels)
-        self.sim_process.readyReadStandardOutput.connect(self._on_sim_output)
+        self.sim_process = self._process(lambda data: self.log.append_log(data))
         self.sim_process.finished.connect(self._on_sim_finished)
-        self.sim_process.start(binary, [robot, scene, self.policy_combo.currentText()])
-
-        # Switch to Remote Control tab
-        self.tabs.setCurrentIndex(1)
-
-        # Tile MuJoCo window after a short delay
-        QTimer.singleShot(2000, self._tile_mujoco_window)
-
-    def _on_sim_output(self):
-        if self.sim_process:
-            data = self.sim_process.readAllStandardOutput().data().decode(errors="replace")
-            self.sim_log.append_log(data)
+        self.sim_process.start(self._binary_path(), [ROBOT, scene, slot])
 
     def _on_sim_finished(self, exit_code, exit_status):
         self.btn_start_sim.setEnabled(True)
         self.btn_stop_sim.setEnabled(False)
-        self.sim_log.append_log_colored(f"\n>>> Simulation exited (code: {exit_code})\n", QColor(17, 168, 205))
+        self.log.append_log_colored(f">>> Simulation exited (code {exit_code})\n", CYAN)
         self.status_bar.showMessage("Simulation ended")
         self._stop_bridge()
 
@@ -784,87 +355,21 @@ class Sim2SimGUIPro(QMainWindow):
         if self.sim_process and self.sim_process.state() != QProcess.NotRunning:
             self.sim_process.kill()
             self.sim_process.waitForFinished(3000)
-            self.sim_log.append_log_colored("\n>>> Simulation stopped\n", QColor(245, 245, 67))
-            self.status_bar.showMessage("Simulation stopped")
         self._stop_bridge()
-
-    # ──────────────────────────────────────────────────────────
-    #  MuJoCo window tiling
-    # ──────────────────────────────────────────────────────────
-
-    def _tile_mujoco_window(self):
-        """Find the MuJoCo GLFW window and tile it to the right of this GUI."""
-        def _do_tile():
-            win = WindowTiler.find_window_by_title("MuJoCo", timeout=12)
-            if win:
-                WindowTiler.tile_gui_and_mujoco(None, win)
-                self.sim_log.append_log_colored("[WindowTiler] MuJoCo window tiled\n", QColor(59, 142, 234))
-
-        t = threading.Thread(target=_do_tile, daemon=True)
-        t.start()
-
-    # ──────────────────────────────────────────────────────────
-    #  UDP Bridge
-    # ──────────────────────────────────────────────────────────
 
     def _start_bridge(self):
         if self.bridge_process and self.bridge_process.state() != QProcess.NotRunning:
-            self._load_remote_view()
             return
-        bridge_script = os.path.join(PROJECT_ROOT, "scripts", "udp_remote_bridge.py")
-        if not os.path.isfile(bridge_script):
-            self.sim_log.append_log_colored("Warning: udp_remote_bridge.py not found\n", QColor(245, 245, 67))
-            return
-
         host = self.bridge_host_combo.currentText().strip()
-        self.bridge_process = QProcess(self)
-        self.bridge_process.setWorkingDirectory(PROJECT_ROOT)
-        self.bridge_process.setProcessChannelMode(QProcess.MergedChannels)
-        self.bridge_process.readyReadStandardOutput.connect(self._on_bridge_output)
-        self.bridge_process.finished.connect(self._on_bridge_finished)
-        self.bridge_process.start(sys.executable, [bridge_script, host])
-
-        self.sim_log.append_log_colored(f">>> UDP bridge started (target: {host}:9876)\n", QColor(188, 63, 188))
-        self.lbl_remote_status.setText("Bridge: starting...")
-        self.lbl_remote_status.setStyleSheet("color: #ffa500; font-size: 11px;")
-
-        # Load the web view after Flask has had time to start
-        QTimer.singleShot(1500, self._load_remote_view)
-
-    def _on_bridge_output(self):
-        if self.bridge_process:
-            data = self.bridge_process.readAllStandardOutput().data().decode(errors="replace")
-            self.sim_log.append_log(f"[bridge] {data}")
-
-    def _on_bridge_finished(self, exit_code, exit_status):
-        self.sim_log.append_log_colored(f">>> UDP bridge exited (code: {exit_code})\n", QColor(188, 63, 188))
-        self.lbl_remote_status.setText("Bridge: stopped")
-        self.lbl_remote_status.setStyleSheet("color: #e94560; font-size: 11px;")
+        self.bridge_process = self._process(lambda data: self.log.append_log(f"[bridge] {data}"))
+        self.bridge_process.start(sys.executable, [os.path.join(PROJECT_ROOT, "scripts", "udp_remote_bridge.py"), host])
+        self.log.append_log_colored(f">>> UDP bridge started (target {host}:9876), page http://127.0.0.1:{FLASK_PORT}/\n",
+                                    MAGENTA)
 
     def _stop_bridge(self):
         if self.bridge_process and self.bridge_process.state() != QProcess.NotRunning:
             self.bridge_process.kill()
             self.bridge_process.waitForFinished(2000)
-        self.lbl_remote_status.setText("Bridge: not running")
-        self.lbl_remote_status.setStyleSheet("color: #e94560; font-size: 11px;")
-
-    def _load_remote_view(self):
-        url = f"http://127.0.0.1:{FLASK_PORT}/?robot={self.robot_combo.currentText()}"
-        self.web_view.setUrl(QUrl(url))
-        self.lbl_remote_url.setText(url)
-        self.lbl_remote_status.setText("Bridge: running")
-        self.lbl_remote_status.setStyleSheet("color: #4CAF50; font-size: 11px;")
-
-    def _reload_remote_view(self):
-        self.web_view.reload()
-
-    # ──────────────────────────────────────────────────────────
-    #  Utils
-    # ──────────────────────────────────────────────────────────
-
-    def _xdg_open(self, path):
-        if os.path.isdir(path):
-            subprocess.Popen(["xdg-open", path])
 
     def closeEvent(self, event):
         self.stop_simulation()
@@ -873,10 +378,6 @@ class Sim2SimGUIPro(QMainWindow):
             self.build_process.waitForFinished(3000)
         event.accept()
 
-
-# ──────────────────────────────────────────────────────────────
-#  Entry point
-# ──────────────────────────────────────────────────────────────
 
 def main():
     signal.signal(signal.SIGINT, signal.SIG_DFL)
